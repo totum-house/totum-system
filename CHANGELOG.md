@@ -6,8 +6,9 @@
 ## [Unreleased]
 
 ### fix
-- Tarefas (B-051): datas de início/entrega exibidas 1 dia antes em America/Sao_Paulo. Novo `src/lib/dates.ts` (`formatDateOnly`, `isPastDateOnly`) aplicado em detalhe, Kanban, Lista, Dashboard de tarefas, Dashboard executivo, Projetos e Hub do cliente; tarefa que vence hoje deixa de aparecer atrasada. Dados no banco não mudam
 - Tarefas (B-050): checklist adicionado/marcado em tarefa existente agora é gravado em `task_checklist_items` (antes só ficava no estado local e sumia ao recarregar). Ordem preservada via `sort_order`
+- Tarefas (B-051): datas de início/entrega exibidas 1 dia antes em America/Sao_Paulo. Novo `src/lib/dates.ts` (`formatDateOnly`, `isPastDateOnly`) aplicado em detalhe, Kanban, Lista, Dashboard de tarefas, Dashboard executivo, Projetos e Hub do cliente; tarefa que vence hoje deixa de aparecer atrasada. Dados no banco não mudam
+- API de tarefas: `docs/api-tarefas.md` ganha exemplo de atualizar status e seções de Datas e Checklist (checklist ainda não exposto na API)
 - Usuários (B-049): "Novo Usuário" não gravava nada. Nova edge function `create-user` (admin/master, tenant do chamador, sem `is_master` vindo do cliente, link de definição de senha em vez de e-mail) e `handleSaveUser` passa a criar usuário novo; aviso de erro quando falha. Requer deploy da função
 - API de tarefas (B-048): `/api/tarefas` recusava toda API key nova (401) porque o client Supabase da função Vercel consultava o schema `public` em vez de `totum_system`. Agora usa `totum_system` (override por `SUPABASE_SCHEMA`) e falha de infraestrutura na validação da chave devolve 500. Testes: chave nova → 200, revogada → 401. `docs/api-tarefas.md` ajustado
 - Departamentos (B-047): criar departamento falhava com `Could not find the 'is_active' column of 'departments' in the schema cache`. `QuickAddDialog` e `useRegistryData` deixam de enviar `is_active` para `departments` (coluna inexistente) e passam a enviar o `organization_id` do tenant, exigido pela RLS. Sem alteração no banco
