@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Banco falso que respeita o schema: api_keys/tasks só existem em `totum_system`,
-// como no banco self-hosted. Um client criado sem esse schema (bug B-047) não acha a tabela.
+// como no banco self-hosted. Um client criado sem esse schema (bug B-048) não acha a tabela.
 const db = vi.hoisted(() => ({
   rows: { api_keys: [] as Record<string, unknown>[], tasks: [] as Record<string, unknown>[] },
   tables: ["api_keys", "tasks", "clients"],
