@@ -19,6 +19,10 @@ export interface RegistryTableConfig {
   table: ValidTable;
   columns: Record<string, string>;
   statusField?: string;
+  /** Tabela sem coluna is_active — não enviar o campo nem permitir ativar/desativar. */
+  noActiveFlag?: boolean;
+  /** Tabela com RLS por organization_id — o insert precisa carregar o tenant. */
+  orgScoped?: boolean;
 }
 
 export const registryTableMap: Record<string, RegistryTableConfig> = {
@@ -43,7 +47,7 @@ export const registryTableMap: Record<string, RegistryTableConfig> = {
   categorias_gerais: { table: "general_categories", columns: { name: "name", modulo: "module", cor: "color", descricao: "description" } },
   fornecedores: { table: "suppliers", columns: { name: "name", servico: "document", contato: "email" } },
   parceiros: { table: "partners", columns: { name: "name", tipo: "description" } },
-  departamentos: { table: "departments", columns: { name: "name" } },
+  departamentos: { table: "departments", columns: { name: "name" }, noActiveFlag: true, orgScoped: true },
   tags: { table: "tags", columns: { name: "name", cor: "color" } },
   motivos_cancelamento: { table: "cancellation_reasons", columns: { name: "name", descricao: "description" } },
   motivos_inadimplencia: { table: "delinquency_reasons", columns: { name: "name", descricao: "description" } },
@@ -84,7 +88,7 @@ function frontendToDb(frontRow: Record<string, any>, config: RegistryTableConfig
     }
   }
   
-  if (frontRow.status !== undefined) {
+  if (frontRow.status !== undefined && !config.noActiveFlag) {
     result.is_active = frontRow.status === "ativo";
   }
   
@@ -93,6 +97,7 @@ function frontendToDb(frontRow: Record<string, any>, config: RegistryTableConfig
 
 export function useRegistryData(registryKey: string) {
   const { isDemoMode } = useDemo();
+  const { tenant } = useTenant();
   const [data, setData] = useState<RegistryRow[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -149,8 +154,10 @@ export function useRegistryData(registryKey: string) {
     if (isDemoMode) { toast(DEMO_TOAST); return true; }
     if (!config) return false;
     
-    const dbValues = frontendToDb(values, config);
-    dbValues.is_active = true;
+    const dbValues = config.orgScoped
+      ? attachOrganizationId(frontendToDb(values, config), tenant?.organization_id)
+      : frontendToDb(values, config);
+    if (!config.noActiveFlag) dbValues.is_active = true;
     
     if (config.table === "financial_categories" && !dbValues.type) {
       dbValues.type = "despesa";
@@ -220,6 +227,10 @@ export function useRegistryData(registryKey: string) {
   const toggleStatus = async (id: string, currentStatus: string, name: string): Promise<boolean> => {
     if (isDemoMode) { toast(DEMO_TOAST); return true; }
     if (!config) return false;
+    if (config.noActiveFlag) {
+      toast({ title: "Ação indisponível", description: "Este cadastro não possui status ativo/inativo." });
+      return false;
+    }
     
     const newActive = currentStatus !== "ativo";
     
