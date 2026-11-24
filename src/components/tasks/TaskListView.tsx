@@ -2,6 +2,7 @@ import { Task, statusConfig, priorityConfig, recurrenceLabels } from "./taskData
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { RefreshCw, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatDateOnly, isPastDateOnly } from "@/lib/dates";
 
 interface TaskListViewProps {
   tasks: Task[];
@@ -33,7 +34,7 @@ export function TaskListView({ tasks, onTaskClick, showUnarchive, onUnarchive }:
               tasks.map((task) => {
                 const st = statusConfig[task.status] || { label: task.status, color: "text-muted-foreground", bgColor: "bg-muted" };
                 const pr = priorityConfig[task.priority] || { label: task.priority, color: "text-muted-foreground", dot: "bg-muted-foreground" };
-                const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status !== "concluido";
+                const isOverdue = isPastDateOnly(task.dueDate) && task.status !== "concluido";
                 const checkProgress = task.checklist.length > 0
                   ? Math.round((task.checklist.filter((c) => c.completed).length / task.checklist.length) * 100)
                   : null;
@@ -78,7 +79,7 @@ export function TaskListView({ tasks, onTaskClick, showUnarchive, onUnarchive }:
                     <td className="p-3.5">
                       {task.dueDate ? (
                         <span className={`text-xs font-heading ${isOverdue ? "text-red-400" : "text-muted-foreground"}`}>
-                          {new Date(task.dueDate).toLocaleDateString("pt-BR")}
+                          {formatDateOnly(task.dueDate)}
                         </span>
                       ) : (
                         <span className="text-xs text-muted-foreground/40">—</span>

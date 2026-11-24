@@ -1,6 +1,6 @@
 import { Loader2, AlertTriangle, Clock, Package } from "lucide-react";
-import { format } from "date-fns";
 import { useClientPendencies } from "@/hooks/useClientPendencies";
+import { formatDateOnly } from "@/lib/dates";
 
 interface Props { clientId: string; }
 
@@ -32,7 +32,7 @@ export function ClientHubPendencies({ clientId }: Props) {
                     <div>
                       <p className="text-sm font-medium">{t.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        Vencimento: {t.due_date ? format(new Date(t.due_date), "dd/MM/yyyy") : "—"} · {t.priority}
+                        Vencimento: {formatDateOnly(t.due_date)} · {t.priority}
                       </p>
                     </div>
                     <span className="text-xs text-red-400 px-2 py-0.5 rounded-full border border-red-500/20 bg-red-500/10">

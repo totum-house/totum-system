@@ -6,6 +6,7 @@ import { demoExecutiveDashboardData } from "@/data/demoData";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getClientDisplayName } from "@/lib/clients";
+import { isPastDateOnly } from "@/lib/dates";
 
 interface ExecutiveDashboardData {
   totalRevenue: number;
@@ -196,7 +197,7 @@ export function useExecutiveDashboard(periodFilter: PeriodFilter) {
       const totalTasks = allTasks.length;
       const completedTasks = allTasks.filter(t => t.status === "concluido").length;
       const pendingTasks = allTasks.filter(t => t.status === "pendente").length;
-      const overdueTasks = allTasks.filter(t => t.due_date && new Date(t.due_date) < now && t.status !== "concluido").length;
+      const overdueTasks = allTasks.filter(t => isPastDateOnly(t.due_date, now) && t.status !== "concluido").length;
       const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
       const userMap: Record<string, { name: string; avatar?: string; total: number; completed: number; overdue: number }> = {};
@@ -208,7 +209,7 @@ export function useExecutiveDashboard(periodFilter: PeriodFilter) {
         }
         userMap[key].total++;
         if (t.status === "concluido") userMap[key].completed++;
-        if (t.due_date && new Date(t.due_date) < now && t.status !== "concluido") userMap[key].overdue++;
+        if (isPastDateOnly(t.due_date, now) && t.status !== "concluido") userMap[key].overdue++;
       });
       const productivityByUser = Object.values(userMap).sort((a, b) => b.total - a.total);
 

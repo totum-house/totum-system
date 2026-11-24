@@ -21,6 +21,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, 
   Legend, ResponsiveContainer, Cell 
 } from "recharts";
+import { formatDateOnly, isPastDateOnly } from "@/lib/dates";
 
 const formatCurrency = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -428,7 +429,7 @@ export default function ExecutiveDashboard() {
                 <p className="text-xs text-muted-foreground/50 text-center py-4">Nenhuma tarefa crítica</p>
               ) : (
                 data.criticalTasks.map((t) => {
-                  const isOverdue = t.dueDate && new Date(t.dueDate) < new Date();
+                  const isOverdue = isPastDateOnly(t.dueDate);
                   return (
                     <div key={t.id} className="flex items-center gap-3 py-1.5 px-2 rounded-lg hover:bg-white/[0.03]">
                       <div className={`h-1.5 w-1.5 rounded-full shrink-0 ${isOverdue ? "bg-red-500" : "bg-amber-500"}`} />
@@ -438,7 +439,7 @@ export default function ExecutiveDashboard() {
                       </div>
                       {t.dueDate && (
                         <span className={`text-[10px] font-heading shrink-0 ${isOverdue ? "text-red-400" : "text-muted-foreground/50"}`}>
-                          {new Date(t.dueDate).toLocaleDateString("pt-BR")}
+                          {formatDateOnly(t.dueDate)}
                         </span>
                       )}
                     </div>

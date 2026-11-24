@@ -37,6 +37,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { isPastDateOnly } from "@/lib/dates";
 
 type ViewMode = "dashboard" | "kanban" | "list" | "calendar" | "goals" | "templates";
 
@@ -299,7 +300,7 @@ export default function Tasks() {
 
   // Stats (exclude archived)
   const activeTasks = tasks.filter(t => t.status !== "arquivado");
-  const overdueTasks = activeTasks.filter((t) => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== "concluido").length;
+  const overdueTasks = activeTasks.filter((t) => isPastDateOnly(t.dueDate) && t.status !== "concluido").length;
   const pendingTasks = activeTasks.filter((t) => t.status === "pendente").length;
 
   return (
