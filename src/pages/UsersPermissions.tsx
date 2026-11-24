@@ -173,6 +173,39 @@ export default function UsersPermissions() {
 
   const handleSaveUser = async (user: AppUser) => {
     const exists = profiles.find((p) => p.id === user.id);
+    if (!exists) {
+      if (isDemoMode) {
+        toast({ title: "Modo demo", description: "Ação indisponível no modo demonstração." });
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke("create-user", {
+        body: {
+          full_name: user.name,
+          email: user.email,
+          phone: user.phone || null,
+          role_id: user.roleId,
+          department: user.department || null,
+          status: user.status,
+        },
+      });
+      const errMsg = error?.message || (data as { error?: string })?.error;
+      if (errMsg) {
+        toast({ title: "Erro ao criar usuário", description: errMsg, variant: "destructive" });
+        return;
+      }
+      const link = (data as { setPasswordLink?: string })?.setPasswordLink;
+      if (link) {
+        try { await navigator.clipboard.writeText(link); } catch { /* clipboard indisponível */ }
+      }
+      toast({
+        title: "Usuário criado",
+        description: link
+          ? `${user.name} foi criado. O link para definir a senha foi copiado — envie ao usuário.`
+          : `${user.name} foi criado.`,
+      });
+      await refetchProfiles();
+      return;
+    }
     if (exists) {
       // O e-mail de login (auth.users.email) só pode ser alterado via Admin API (Edge Function).
       const emailChanged = user.email && user.email !== exists.email;

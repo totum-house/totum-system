@@ -6,6 +6,7 @@
 ## [Unreleased]
 
 ### fix
+- Usuários (B-048): "Novo Usuário" não gravava nada. Nova edge function `create-user` (admin/master, tenant do chamador, sem `is_master` vindo do cliente, link de definição de senha em vez de e-mail) e `handleSaveUser` passa a criar usuário novo; aviso de erro quando falha. Requer deploy da função
 - Departamentos (B-047): criar departamento falhava com `Could not find the 'is_active' column of 'departments' in the schema cache`. `QuickAddDialog` e `useRegistryData` deixam de enviar `is_active` para `departments` (coluna inexistente) e passam a enviar o `organization_id` do tenant, exigido pela RLS. Sem alteração no banco
 - Clientes (B-046): cadastro e importação gravavam `status = "active"`, e o cliente novo sumia do seletor das Tarefas e da contagem do Dashboard, que filtram `ativo`. Agora gravam `ativo`, e as duas consultas aceitam os dois valores
 - Clientes (B-045): excluir cliente com vínculos falhava com erro de FK (`contracts_client_id_fkey`). `useClients` ganha `countClientLinks` (contratos, lançamentos, tarefas, projetos, metas) e `deactivateClient`; a lista troca o `confirm()` por um AlertDialog que, havendo vínculos, explica e oferece Desativar; sem vínculos, confirma a exclusão. Erro de FK residual vira mensagem amigável. Nenhuma alteração nas FKs do banco

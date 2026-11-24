@@ -21,5 +21,8 @@ verify_jwt = true
 [functions.admin-update-user]
 verify_jwt = true
 
+[functions.create-user]
+verify_jwt = true
+
 [functions.api-v1]
 verify_jwt = false
