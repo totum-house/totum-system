@@ -30,6 +30,10 @@ const tableMap: Record<string, string> = {
   departamentos: "departments"
 };
 
+const TABLES_WITHOUT_ACTIVE_FLAG = new Set(["roles", "departments", "clients"]);
+// Tabelas com RLS por organization_id: o insert precisa carregar o tenant.
+const ORG_SCOPED_TABLES = new Set(["clients", "departments"]);
+
 export function QuickAddDialog({ open, onOpenChange, registryKey, title, onSuccess }: QuickAddDialogProps) {
   const { tenant } = useTenant();
   const [name, setName] = useState("");
@@ -67,11 +71,8 @@ export function QuickAddDialog({ open, onOpenChange, registryKey, title, onSucce
     const tableName = tableMap[registryKey] || registryKey;
     
     const payload: any = { name: name.trim() };
-    if (tableName === "plans") {
-      payload.is_active = true;
-    } else if (tableName === "roles") {
-      // Roles might need more fields, but name is usually enough for simple add
-    } else if (tableName !== "clients") {
+    // roles e departments não têm coluna is_active; clients usa o default do banco.
+    if (!TABLES_WITHOUT_ACTIVE_FLAG.has(tableName)) {
       payload.is_active = true;
     }
 
@@ -81,7 +82,7 @@ export function QuickAddDialog({ open, onOpenChange, registryKey, title, onSucce
       if (revenueTypeId) payload.revenue_type_id = revenueTypeId;
     }
 
-    const scopedPayload = tableName === "clients"
+    const scopedPayload = ORG_SCOPED_TABLES.has(tableName)
       ? attachOrganizationId(payload, tenant?.organization_id)
       : payload;
 
