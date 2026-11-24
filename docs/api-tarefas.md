@@ -1,7 +1,7 @@
 # API `/api/tarefas`
 
 Endpoint HTTP (Vercel serverless, [api/tarefas/index.js](../api/tarefas/index.js)) para agentes
-externos criarem, listarem, editarem e arquivarem tarefas em `public.tasks`. Não é a tela
+externos criarem, listarem, editarem e arquivarem tarefas em `totum_system.tasks`. Não é a tela
 `/tarefas` do produto (essa fala direto com Supabase via `useSupabaseTasks`) — é uma API separada
 para automações/agentes.
 
