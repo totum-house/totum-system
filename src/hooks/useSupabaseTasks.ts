@@ -6,6 +6,7 @@ import { Task, TaskStatus, RecurrenceType, RecurrenceConfig } from "@/components
 import { useDemo } from "@/contexts/DemoContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { attachOrganizationId } from "@/lib/tenant";
+import { mapChecklistRows, planChecklistSync } from "@/lib/checklist";
 import { demoTasks } from "@/data/demoData";
 import { calculateNextDueDate } from "@/lib/recurrence";
 
@@ -57,11 +58,7 @@ function mapTaskRow(t: any, profileMap: ProfileMap): Task {
       responsible: s.responsible_id ? profileMap.get(s.responsible_id)?.name : undefined,
       dueDate: s.due_date || undefined,
     })),
-    checklist: (t.task_checklist_items || []).map((c: any) => ({
-      id: c.id,
-      text: c.text,
-      completed: c.completed,
-    })),
+    checklist: mapChecklistRows(t.task_checklist_items || []),
     comments: [],
     history: [],
   };
@@ -267,6 +264,41 @@ export function useSupabaseTasks() {
     return true;
   };
 
+  // Persiste o checklist da tarefa (B-050): o diálogo de detalhe só mexia no
+  // estado local e nada gravava em task_checklist_items, então o item sumia ao
+  // recarregar. Sincroniza a lista inteira: remove o que saiu e faz upsert do resto.
+  const syncChecklist = async (taskId: string, items: Task["checklist"]) => {
+    if (isDemoMode) return true;
+    const { data: existing, error: fetchError } = await supabase
+      .from("task_checklist_items")
+      .select("id")
+      .eq("task_id", taskId);
+    if (fetchError) {
+      toast({ title: "Erro ao salvar checklist", description: fetchError.message, variant: "destructive" });
+      return false;
+    }
+
+    const { removed, rows } = planChecklistSync(
+      taskId, (existing || []).map((r) => r.id), items, tenant?.organization_id,
+    );
+    if (removed.length > 0) {
+      const { error } = await supabase.from("task_checklist_items").delete().in("id", removed);
+      if (error) {
+        toast({ title: "Erro ao salvar checklist", description: error.message, variant: "destructive" });
+        return false;
+      }
+    }
+
+    if (rows.length > 0) {
+      const { error } = await supabase.from("task_checklist_items").upsert(rows, { onConflict: "id" });
+      if (error) {
+        toast({ title: "Erro ao salvar checklist", description: error.message, variant: "destructive" });
+        return false;
+      }
+    }
+    return true;
+  };
+
   const addTasks = async (newTasks: Array<{
     title: string;
     client_id: string;
@@ -445,6 +477,7 @@ export function useSupabaseTasks() {
     profiles,
     updateTaskStatus,
     updateTask,
+    syncChecklist,
     addTasks,
     deleteTask,
     completeTask,

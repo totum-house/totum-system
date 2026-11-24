@@ -24,6 +24,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useTaskActivity } from "@/hooks/useTaskActivity";
 import { UnsavedChangesDialog } from "@/components/shared";
+import { formatDateOnly } from "@/lib/dates";
 
 interface TaskDetailDialogProps {
   task: Task | null;
@@ -418,7 +419,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdate, onDelete,
                     {fieldErrors.startDate && <p className="text-[10px] text-destructive mt-1">{fieldErrors.startDate}</p>}
                   </>
                 ) : (
-                  <p className="text-xs h-8 flex items-center">{task.startDate ? new Date(task.startDate).toLocaleDateString("pt-BR") : "—"}</p>
+                  <p className="text-xs h-8 flex items-center">{formatDateOnly(task.startDate)}</p>
                 )}
               </div>
               <div>
@@ -434,7 +435,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdate, onDelete,
                     {fieldErrors.dueDate && <p className="text-[10px] text-destructive mt-1">{fieldErrors.dueDate}</p>}
                   </>
                 ) : (
-                  <p className="text-xs h-8 flex items-center">{task.dueDate ? new Date(task.dueDate).toLocaleDateString("pt-BR") : "—"}</p>
+                  <p className="text-xs h-8 flex items-center">{formatDateOnly(task.dueDate)}</p>
                 )}
               </div>
             </div>

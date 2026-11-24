@@ -5,6 +5,7 @@ import { useProjectTasks } from "@/hooks/useProjectTasks";
 import { Loader2, CheckCircle2, Circle, Clock } from "lucide-react";
 import { format } from "date-fns";
 import type { ProjectRow } from "@/hooks/useProjects";
+import { formatDateOnly } from "@/lib/dates";
 
 interface Props {
   project: ProjectRow | null;
@@ -103,7 +104,7 @@ export function ProjectDetailSheet({ project, open, onOpenChange }: Props) {
                       </div>
                       {task.due_date && (
                         <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1 pl-6">
-                          <Clock className="h-3 w-3" /> {format(new Date(task.due_date), "dd/MM/yyyy")}
+                          <Clock className="h-3 w-3" /> {formatDateOnly(task.due_date)}
                         </div>
                       )}
                       {subtasks.length > 0 && (

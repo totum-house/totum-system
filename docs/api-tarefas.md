@@ -70,6 +70,20 @@ curl -s -X PATCH "https://totum.pixelsystem.online/api/tarefas" \
   }'
 ```
 
+### Atualizar só o status
+
+Valores aceitos: `pendente`, `em_andamento`, `pausado`, `concluido`, `arquivado`. Exige escopo `write`.
+
+```bash
+curl -s -X PATCH "https://totum.pixelsystem.online/api/tarefas" \
+  -H "Authorization: Bearer totum_sk_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{ "id": "11111111-1111-1111-1111-111111111111", "status": "concluido" }'
+```
+
+Resposta `200`: `{ "success": true, "data": { ...tarefa atualizada... }, "error": null, "message": "Tarefa atualizada com sucesso" }`.
+`404 not_found` se o `id` não existir na organização da chave; `400 validation_error` se o status for inválido.
+
 ## DELETE /api/tarefas
 
 Não apaga a linha — marca `status = 'arquivado'` (soft-delete, preserva histórico e
@@ -91,6 +105,19 @@ curl -s -X DELETE "https://totum.pixelsystem.online/api/tarefas" \
 `recurrence_config`, `recurrence_end_date`, `parent_task_id`, `last_generated_at`, `pop_id`,
 `sla_id`, `sla_response_deadline`, `sla_resolution_deadline`. Qualquer outro campo enviado é
 ignorado.
+
+## Datas
+
+`start_date`, `due_date` e `recurrence_end_date` são datas puras (`YYYY-MM-DD`, coluna `date`),
+sem hora nem fuso. Envie e leia sempre nesse formato — `"2026-11-22"` é 22/11/2026 em qualquer
+fuso. Não envie timestamps com `Z`/offset nesses campos.
+
+## Checklist
+
+O checklist de cada tarefa fica em `totum_system.task_checklist_items` (`id`, `task_id`, `text`,
+`completed`, `sort_order`). **Hoje `/api/tarefas` não lê nem grava checklist**: o `GET` devolve só
+as colunas de `tasks`, e `checklist` enviado em `POST`/`PATCH` é ignorado (não está na allowlist).
+Na interface, cada alteração no checklist da aba Detalhes é gravada na hora (B-050).
 
 ## Pendência conhecida
 

@@ -37,6 +37,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { isPastDateOnly } from "@/lib/dates";
 
 type ViewMode = "dashboard" | "kanban" | "list" | "calendar" | "goals" | "templates";
 
@@ -46,7 +47,7 @@ const priorityRank: Record<string, number> = { urgente: 0, alta: 1, media: 2, ba
 const LIST_PAGE_SIZE = 25;
 
 export default function Tasks() {
-  const { tasks: supabaseTasks, loading, updateTaskStatus, updateTask, deleteTask, completeTask, refetch, profiles, clients } = useSupabaseTasks();
+  const { tasks: supabaseTasks, loading, updateTaskStatus, updateTask, syncChecklist, deleteTask, completeTask, refetch, profiles, clients } = useSupabaseTasks();
 
   const tasks = supabaseTasks.length > 0 || !loading ? supabaseTasks : initialTasks;
   
@@ -234,7 +235,12 @@ export default function Tasks() {
       return;
     }
 
+    const checklistChanged = !!selectedTask && selectedTask.id === updatedTask.id &&
+      JSON.stringify(selectedTask.checklist) !== JSON.stringify(updatedTask.checklist);
     setSelectedTask(updatedTask);
+    // Checklist vive em task_checklist_items; precisa ser gravado ANTES do update,
+    // porque updateTask recarrega a tarefa do banco (refreshTask).
+    if (checklistChanged) await syncChecklist(updatedTask.id, updatedTask.checklist);
     await updateTask(updatedTask.id, {
       title: updatedTask.title,
       responsible_id: updatedTask.responsibleId || null,
@@ -294,7 +300,7 @@ export default function Tasks() {
 
   // Stats (exclude archived)
   const activeTasks = tasks.filter(t => t.status !== "arquivado");
-  const overdueTasks = activeTasks.filter((t) => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== "concluido").length;
+  const overdueTasks = activeTasks.filter((t) => isPastDateOnly(t.dueDate) && t.status !== "concluido").length;
   const pendingTasks = activeTasks.filter((t) => t.status === "pendente").length;
 
   return (

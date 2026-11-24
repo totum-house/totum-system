@@ -5,6 +5,7 @@ import { Task, TaskStatus, statusConfig, statusColumns, priorityConfig, recurren
 import { Clock, RefreshCw } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
+import { formatDateOnly, isPastDateOnly } from "@/lib/dates";
 
 interface TaskKanbanProps {
   tasks: Task[];
@@ -83,7 +84,7 @@ function TaskKanbanComponent({
                   {col.tasks.map((task, index) => (
                     <Draggable key={task.id} draggableId={task.id} index={index}>
                       {(provided, snapshot) => {
-                        const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status !== "concluido";
+                        const isOverdue = isPastDateOnly(task.dueDate) && task.status !== "concluido";
                         const priorityColor = priorityConfig[task.priority]?.color || "text-muted-foreground";
 
                         return (
@@ -151,7 +152,7 @@ function TaskKanbanComponent({
                                   isOverdue ? "text-red-400 font-bold" : "text-muted-foreground/85"
                                 }`}>
                                   <Clock className="h-3 w-3" />
-                                  {new Date(task.dueDate).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
+                                  {formatDateOnly(task.dueDate, { day: "2-digit", month: "2-digit" })}
                                 </span>
                               )}
                             </div>

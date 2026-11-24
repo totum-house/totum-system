@@ -5,6 +5,7 @@ import { CheckCircle2, Clock, AlertTriangle, ListTodo, TrendingUp, Users, User }
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { formatDateOnly, isPastDateOnly } from "@/lib/dates";
 
 interface TaskDashboardProps {
   tasks: Task[];
@@ -40,7 +41,7 @@ export function TaskDashboard({ tasks }: TaskDashboardProps) {
     const pending = filteredTasks.filter((t) => t.status === "pendente").length;
     const inProgress = filteredTasks.filter((t) => t.status === "em_andamento").length;
     const overdue = filteredTasks.filter(
-      (t) => t.dueDate && new Date(t.dueDate) < now && t.status !== "concluido"
+      (t) => isPastDateOnly(t.dueDate, now) && t.status !== "concluido"
     ).length;
     const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
@@ -57,7 +58,7 @@ export function TaskDashboard({ tasks }: TaskDashboardProps) {
       }
       map[key].total++;
       if (t.status === "concluido") map[key].completed++;
-      if (t.dueDate && new Date(t.dueDate) < now && t.status !== "concluido") map[key].overdue++;
+      if (isPastDateOnly(t.dueDate, now) && t.status !== "concluido") map[key].overdue++;
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
   }, [tasks, now]);
@@ -75,7 +76,7 @@ export function TaskDashboard({ tasks }: TaskDashboardProps) {
         date: dateStr,
         total: dayTasks.length,
         completed: dayTasks.filter((t) => t.status === "concluido").length,
-        overdue: dayTasks.filter((t) => new Date(t.dueDate!) < now && t.status !== "concluido").length,
+        overdue: dayTasks.filter((t) => isPastDateOnly(t.dueDate, now) && t.status !== "concluido").length,
       });
     }
     return days;
@@ -235,7 +236,7 @@ export function TaskDashboard({ tasks }: TaskDashboardProps) {
           </h3>
           <div className="space-y-2 max-h-[180px] overflow-y-auto scrollbar-thin">
             {criticalTasks.map((t) => {
-              const isOverdue = t.dueDate && new Date(t.dueDate) < now;
+              const isOverdue = isPastDateOnly(t.dueDate, now);
               return (
                 <div key={t.id} className="flex items-center gap-3 py-1.5 px-2 rounded-lg hover:bg-white/[0.03]">
                   <div className={`h-1.5 w-1.5 rounded-full shrink-0 ${isOverdue ? "bg-red-500" : "bg-amber-500"}`} />
@@ -245,7 +246,7 @@ export function TaskDashboard({ tasks }: TaskDashboardProps) {
                   </div>
                   {t.dueDate && (
                     <span className={`text-[10px] font-heading shrink-0 ${isOverdue ? "text-red-400" : "text-muted-foreground/50"}`}>
-                      {new Date(t.dueDate).toLocaleDateString("pt-BR")}
+                      {formatDateOnly(t.dueDate)}
                     </span>
                   )}
                 </div>
