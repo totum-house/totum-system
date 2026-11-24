@@ -46,7 +46,7 @@ const priorityRank: Record<string, number> = { urgente: 0, alta: 1, media: 2, ba
 const LIST_PAGE_SIZE = 25;
 
 export default function Tasks() {
-  const { tasks: supabaseTasks, loading, updateTaskStatus, updateTask, deleteTask, completeTask, refetch, profiles, clients } = useSupabaseTasks();
+  const { tasks: supabaseTasks, loading, updateTaskStatus, updateTask, syncChecklist, deleteTask, completeTask, refetch, profiles, clients } = useSupabaseTasks();
 
   const tasks = supabaseTasks.length > 0 || !loading ? supabaseTasks : initialTasks;
   
@@ -234,7 +234,12 @@ export default function Tasks() {
       return;
     }
 
+    const checklistChanged = !!selectedTask && selectedTask.id === updatedTask.id &&
+      JSON.stringify(selectedTask.checklist) !== JSON.stringify(updatedTask.checklist);
     setSelectedTask(updatedTask);
+    // Checklist vive em task_checklist_items; precisa ser gravado ANTES do update,
+    // porque updateTask recarrega a tarefa do banco (refreshTask).
+    if (checklistChanged) await syncChecklist(updatedTask.id, updatedTask.checklist);
     await updateTask(updatedTask.id, {
       title: updatedTask.title,
       responsible_id: updatedTask.responsibleId || null,
