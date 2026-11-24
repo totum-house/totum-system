@@ -6,6 +6,7 @@
 ## [Unreleased]
 
 ### fix
+- API de tarefas (B-047): `/api/tarefas` recusava toda API key nova (401) porque o client Supabase da função Vercel consultava o schema `public` em vez de `totum_system`. Agora usa `totum_system` (override por `SUPABASE_SCHEMA`) e falha de infraestrutura na validação da chave devolve 500. Testes: chave nova → 200, revogada → 401. `docs/api-tarefas.md` ajustado
 - Clientes (B-046): cadastro e importação gravavam `status = "active"`, e o cliente novo sumia do seletor das Tarefas e da contagem do Dashboard, que filtram `ativo`. Agora gravam `ativo`, e as duas consultas aceitam os dois valores
 - Clientes (B-045): excluir cliente com vínculos falhava com erro de FK (`contracts_client_id_fkey`). `useClients` ganha `countClientLinks` (contratos, lançamentos, tarefas, projetos, metas) e `deactivateClient`; a lista troca o `confirm()` por um AlertDialog que, havendo vínculos, explica e oferece Desativar; sem vínculos, confirma a exclusão. Erro de FK residual vira mensagem amigável. Nenhuma alteração nas FKs do banco
 - 2026-11-04 — Patches B-038/B-039/B-043 APLICADOS em produção (`supa-core-db`, schema `totum_system`) via `supabase/patches/20261104_aplicar_todos_B038_B039_B043.sql` (concatenação idempotente dos 6 patches `20261103_add_*.sql`): 6 blocos, 6 COMMIT, sem erro; `NOTIFY pgrst` recarregou o cache e todos os selects do front respondem 200. Fecha o erro `Could not find the 'additional_info' column of 'clients' in the schema cache` no cadastro de cliente
