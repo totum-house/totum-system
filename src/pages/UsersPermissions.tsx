@@ -89,6 +89,26 @@ function roleRowToRole(r: RoleRow, profileCount: number): Role {
   };
 }
 
+// supabase-js devolve só "Edge Function returned a non-2xx status code" quando a função
+// responde 4xx/5xx; o motivo real está no corpo da resposta (error.context).
+async function edgeErrorMessage(error: unknown, data: unknown): Promise<string | null> {
+  const fromData = (data as { error?: string } | null)?.error;
+  if (fromData) return fromData;
+  if (!error) return null;
+  const ctx = (error as { context?: Response }).context;
+  if (ctx && typeof ctx.json === "function") {
+    try {
+      const body = await ctx.clone().json();
+      if (body?.error) return String(body.error);
+    } catch { /* corpo não é JSON */ }
+    if (ctx.status === 404) {
+      return "Função não encontrada no servidor (ainda não foi implantada).";
+    }
+    if (ctx.status === 401) return "Sessão expirada. Entre novamente.";
+  }
+  return (error as Error).message || "Erro desconhecido";
+}
+
 export default function UsersPermissions() {
   const [tab, setTab] = useState<Tab>("users");
   const { isDemoMode } = useDemo();
@@ -188,7 +208,7 @@ export default function UsersPermissions() {
           status: user.status,
         },
       });
-      const errMsg = error?.message || (data as { error?: string })?.error;
+      const errMsg = await edgeErrorMessage(error, data);
       if (errMsg) {
         toast({ title: "Erro ao criar usuário", description: errMsg, variant: "destructive" });
         return;
@@ -213,7 +233,7 @@ export default function UsersPermissions() {
         const { data, error } = await supabase.functions.invoke("admin-update-user", {
           body: { profile_id: user.id, email: user.email },
         });
-        const errMsg = error?.message || (data as { error?: string })?.error;
+        const errMsg = await edgeErrorMessage(error, data);
         if (errMsg) {
           toast({ title: "Erro ao alterar e-mail", description: errMsg, variant: "destructive" });
           await refetchProfiles();
@@ -253,7 +273,7 @@ export default function UsersPermissions() {
     const { data, error } = await supabase.functions.invoke("admin-update-user", {
       body: { profile_id: user.id, send_password_reset: true },
     });
-    const errMsg = error?.message || (data as { error?: string })?.error;
+    const errMsg = await edgeErrorMessage(error, data);
     if (errMsg) {
       toast({ title: "Erro ao redefinir senha", description: errMsg, variant: "destructive" });
       return;
