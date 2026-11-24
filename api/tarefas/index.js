@@ -2,12 +2,20 @@ import { createClient } from '@supabase/supabase-js'
 import { createHash } from 'node:crypto'
 
 // ============================================================
-// /api/tarefas — CRUD de agentes externos sobre public.tasks.
+// /api/tarefas — CRUD de agentes externos sobre totum_system.tasks.
 // Autenticado por API key (Authorization: Bearer totum_sk_...),
 // mesmo padrão de hash/escopo usado em supabase/functions/api-v1.
 // ============================================================
 
-const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY)
+// As tabelas (api_keys, tasks, clients) vivem no schema `totum_system` do banco self-hosted
+// (mesmo que as edge functions api-v1/generate-api-key cravam em `db.schema`). Sem isto o
+// PostgREST usa `public`, não acha `api_keys` e toda chave válida cai em 401.
+const DB_SCHEMA = process.env.SUPABASE_SCHEMA || 'totum_system'
+
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
+  db: { schema: DB_SCHEMA },
+  auth: { autoRefreshToken: false, persistSession: false },
+})
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const STATUS_VALUES = ['pendente', 'em_andamento', 'pausado', 'concluido', 'arquivado']
@@ -84,11 +92,17 @@ async function authenticate(req) {
   }
 
   const keyHash = await sha256Hex(token)
-  const { data: key } = await supabase
+  const { data: key, error: keyError } = await supabase
     .from('api_keys')
     .select('id, organization_id, scopes, is_active, expires_at')
     .eq('key_hash', keyHash)
     .maybeSingle()
+
+  // Falha de infraestrutura (schema/tabela/credencial) não é "chave inválida": devolve 500.
+  if (keyError) {
+    console.error('[api/tarefas] erro ao consultar api_keys:', keyError.code, keyError.message)
+    return { error: { status: 500, code: 'internal_error', message: 'Erro interno ao validar a API key' } }
+  }
 
   if (!key || !key.is_active) {
     return { error: { status: 401, code: 'unauthorized', message: 'API key inválida ou revogada' } }
