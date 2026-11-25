@@ -77,7 +77,7 @@ export interface Task {
 export const statusConfig: Record<TaskStatus, { label: string; color: string; bgColor: string }> = {
   pendente: { label: "Pendente", color: "text-muted-foreground", bgColor: "bg-white/[0.06]" },
   em_andamento: { label: "Em andamento", color: "text-blue-400", bgColor: "bg-blue-500/10" },
-  pausado: { label: "Pausado", color: "text-amber-400", bgColor: "bg-amber-500/10" },
+  pausado: { label: "Aguardando", color: "text-amber-400", bgColor: "bg-amber-500/10" },
   concluido: { label: "Concluído", color: "text-emerald-400", bgColor: "bg-emerald-500/10" },
   arquivado: { label: "Arquivada", color: "text-white/25", bgColor: "bg-white/[0.03]" },
 };
