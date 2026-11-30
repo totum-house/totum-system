@@ -1,0 +1,72 @@
+name: Deploy VPS
+
+# Build da imagem no GitHub (nao na VPS), publica no GHCR (privada) e avisa o Coolify.
+# As VITE_* vem dos secrets do repo; SUPABASE_URL/SERVICE_KEY ficam so no Coolify (runtime).
+# Branch deploy-vps existe so para o piloto; depois do merge, vale o main.
+on:
+  push:
+    branches: [main, deploy-vps]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-vps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nome da imagem em minusculo
+        id: img
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          echo "name=ghcr.io/${repo}" >> "$GITHUB_OUTPUT"
+          echo "pkg=${repo#*/}" >> "$GITHUB_OUTPUT"
+          echo "tag=$([ "$GITHUB_REF_NAME" = main ] && echo latest || echo $GITHUB_REF_NAME)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.img.outputs.name }}:${{ steps.img.outputs.tag }}
+            ${{ steps.img.outputs.name }}:sha-${{ github.sha }}
+          build-args: |
+            VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}
+            VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}
+            VITE_SUPABASE_PUBLISHABLE_KEY=${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+            VITE_SUPABASE_SCHEMA=${{ secrets.VITE_SUPABASE_SCHEMA }}
+            VITE_MASTER_SETUP_KEY=${{ secrets.VITE_MASTER_SETUP_KEY }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Avisar o Coolify
+        env:
+          HOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "COOLIFY_WEBHOOK nao configurado, so a imagem foi publicada"; exit 0; fi
+          curl -fsS -m 60 -X POST -H "Authorization: Bearer $TOKEN" "$HOOK"
+
+      - name: Limpar imagens antigas (fica com as 3 mais novas)
+        uses: actions/delete-package-versions@v5
+        continue-on-error: true
+        with:
+          package-name: ${{ steps.img.outputs.pkg }}
+          package-type: container
+          min-versions-to-keep: 3
