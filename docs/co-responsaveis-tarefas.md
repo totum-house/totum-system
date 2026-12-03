@@ -79,6 +79,14 @@ RLS: `task_co_responsibles` e `subtask_co_responsibles` usam
   mudanças (pré-existentes, documentados em `BUGS.md`/`CLAUDE.md`); zero erro novo.
 - `npm run lint` — **482 problems antes e depois**, idêntico; zero problema novo.
 
+## ✅ Aplicada em produção — 2026-12-03
+
+Aplicada no container `supa-core-db` (VPS Nova) com
+`docker exec -i supa-core-db psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -1 < migration.sql`
+(transação única). Verificação: as 4 tabelas `*_co_responsibles` existem com
+`relrowsecurity = t`, 1 policy cada e `has_table_privilege('authenticated', ..., 'INSERT') = t`.
+Obs.: o container do Postgres do supa se chama `supa-core-db`, não `supabase-db`.
+
 ## ⚠️ Atualização 2026-12-03 (revisão pré-aplicação)
 
 - O PR #30 foi mergeado na `main` **antes** da migration existir no banco. O
