@@ -53,6 +53,7 @@ export interface Task {
   responsible?: string;
   responsibleAvatarUrl?: string;
   responsibleId?: string;
+  coResponsibles?: { id: string; name: string; avatarUrl?: string }[];
   priority: TaskPriority;
   status: TaskStatus;
   type: TaskType;

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-import type { Tables, Enums } from "@/integrations/supabase/types";
+import type { Tables, TablesInsert, Enums } from "@/integrations/supabase/types";
 import { Task, TaskStatus, RecurrenceType, RecurrenceConfig } from "@/components/tasks/taskData";
 import { useDemo } from "@/contexts/DemoContext";
 import { useTenant } from "@/contexts/TenantContext";
@@ -21,7 +21,8 @@ const TASK_SELECT = `
   clients(name, responsible_id),
   plans(name),
   subtasks(*),
-  task_checklist_items(*)
+  task_checklist_items(*),
+  task_co_responsibles(user_id)
 `;
 
 function mapTaskRow(t: any, profileMap: ProfileMap): Task {
@@ -38,6 +39,12 @@ function mapTaskRow(t: any, profileMap: ProfileMap): Task {
     responsible: t.responsible_id ? profileMap.get(t.responsible_id)?.name || undefined : undefined,
     responsibleAvatarUrl: t.responsible_id ? profileMap.get(t.responsible_id)?.avatar || undefined : undefined,
     responsibleId: t.responsible_id || undefined,
+    coResponsibles: (t.task_co_responsibles || [])
+      .map((c: { user_id: string }) => {
+        const p = profileMap.get(c.user_id);
+        return p ? { id: c.user_id, name: p.name, avatarUrl: p.avatar || undefined } : null;
+      })
+      .filter((c: { id: string; name: string; avatarUrl?: string } | null): c is { id: string; name: string; avatarUrl?: string } => c !== null),
     priority: t.priority as Enums<"task_priority">,
     status: t.status as TaskStatus,
     type: t.task_type as Enums<"task_type">,
@@ -299,6 +306,49 @@ export function useSupabaseTasks() {
     return true;
   };
 
+  // Sincroniza os co-responsáveis da tarefa com task_co_responsibles: remove
+  // quem saiu e insere quem entrou. responsible_id (principal) continua sendo
+  // gravado por updateTask/addTasks, sem relação com esta tabela.
+  const syncTaskCoResponsibles = async (taskId: string, userIds: string[]) => {
+    if (isDemoMode) return true;
+    const { data: existing, error: fetchError } = await supabase
+      .from("task_co_responsibles")
+      .select("user_id")
+      .eq("task_id", taskId);
+    if (fetchError) {
+      toast({ title: "Erro ao salvar co-responsáveis", description: fetchError.message, variant: "destructive" });
+      return false;
+    }
+
+    const existingIds = (existing || []).map((r) => r.user_id);
+    const toRemove = existingIds.filter((id) => !userIds.includes(id));
+    const toAdd = userIds.filter((id) => !existingIds.includes(id));
+
+    if (toRemove.length > 0) {
+      const { error } = await supabase
+        .from("task_co_responsibles")
+        .delete()
+        .eq("task_id", taskId)
+        .in("user_id", toRemove);
+      if (error) {
+        toast({ title: "Erro ao salvar co-responsáveis", description: error.message, variant: "destructive" });
+        return false;
+      }
+    }
+
+    if (toAdd.length > 0) {
+      const rows = toAdd.map((userId) =>
+        attachOrganizationId({ task_id: taskId, user_id: userId }, tenant?.organization_id)
+      ) as TablesInsert<"task_co_responsibles">[];
+      const { error } = await supabase.from("task_co_responsibles").insert(rows);
+      if (error) {
+        toast({ title: "Erro ao salvar co-responsáveis", description: error.message, variant: "destructive" });
+        return false;
+      }
+    }
+    return true;
+  };
+
   const addTasks = async (newTasks: Array<{
     title: string;
     client_id: string;
@@ -478,6 +528,7 @@ export function useSupabaseTasks() {
     updateTaskStatus,
     updateTask,
     syncChecklist,
+    syncTaskCoResponsibles,
     addTasks,
     deleteTask,
     completeTask,

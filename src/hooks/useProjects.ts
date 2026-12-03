@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-import type { Tables } from "@/integrations/supabase/types";
+import type { Tables, TablesInsert } from "@/integrations/supabase/types";
 import { useDemo } from "@/contexts/DemoContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { attachOrganizationId } from "@/lib/tenant";
@@ -11,6 +11,8 @@ export type ProjectRow = Tables<"projects"> & {
   clients?: { name: string } | null;
   project_types?: { name: string } | null;
   tasks?: { status: string }[] | null;
+  project_co_responsibles?: { user_id: string }[] | null;
+  co_responsible_ids?: string[];
 };
 
 interface TaskDef {
@@ -34,10 +36,14 @@ export function useProjects() {
     try {
       const { data, error } = await supabase
         .from("projects")
-        .select("*, clients(name), project_types(name), tasks(status)")
+        .select("*, clients(name), project_types(name), tasks(status), project_co_responsibles(user_id)")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      setProjects((data as ProjectRow[]) || []);
+      const rows = ((data as ProjectRow[]) || []).map((p) => ({
+        ...p,
+        co_responsible_ids: (p.project_co_responsibles || []).map((c) => c.user_id),
+      }));
+      setProjects(rows);
     } catch (err) {
       console.error("Error fetching projects:", err);
     } finally {
@@ -47,15 +53,50 @@ export function useProjects() {
 
   useEffect(() => { fetch(); }, [fetch]);
 
-  const addProject = async (values: Partial<Tables<"projects">>, tasks: TaskDef[] = []) => {
+  // Grava os co-responsáveis do projeto em project_co_responsibles. O
+  // responsável principal (responsible_id) continua só na própria tabela
+  // projects, igual já funcionava.
+  const syncProjectCoResponsibles = async (projectId: string, userIds: string[]) => {
+    const { data: existing, error: fetchError } = await supabase
+      .from("project_co_responsibles")
+      .select("user_id")
+      .eq("project_id", projectId);
+    if (fetchError) return fetchError;
+
+    const existingIds = (existing || []).map((r) => r.user_id);
+    const toRemove = existingIds.filter((id) => !userIds.includes(id));
+    const toAdd = userIds.filter((id) => !existingIds.includes(id));
+
+    if (toRemove.length > 0) {
+      const { error } = await supabase.from("project_co_responsibles").delete().eq("project_id", projectId).in("user_id", toRemove);
+      if (error) return error;
+    }
+    if (toAdd.length > 0) {
+      const rows = toAdd.map((userId) =>
+        attachOrganizationId({ project_id: projectId, user_id: userId }, tenant?.organization_id)
+      ) as TablesInsert<"project_co_responsibles">[];
+      const { error } = await supabase.from("project_co_responsibles").insert(rows);
+      if (error) return error;
+    }
+    return null;
+  };
+
+  const addProject = async (values: Partial<Tables<"projects">> & { co_responsible_ids?: string[] }, tasks: TaskDef[] = []) => {
     if (isDemoMode) { toast({ title: "Modo Demo", description: "Ação simulada com sucesso." }); return true; }
 
+    const { co_responsible_ids, ...projectValues } = values;
+
     // Create project
-    const payload = attachOrganizationId(values as any, tenant?.organization_id);
+    const payload = attachOrganizationId(projectValues as any, tenant?.organization_id);
     const { data: project, error } = await supabase.from("projects").insert(payload).select("id").single();
     if (error || !project) {
       toast({ title: "Erro", description: error?.message, variant: "destructive" });
       return false;
+    }
+
+    if (co_responsible_ids && co_responsible_ids.length > 0) {
+      const coRespError = await syncProjectCoResponsibles(project.id, co_responsible_ids);
+      if (coRespError) console.error("Erro ao salvar co-responsáveis do projeto:", coRespError);
     }
 
     // Create tasks + subtasks (bulk, em vez de 1 insert por tarefa/subtarefa em loop)
@@ -94,12 +135,17 @@ export function useProjects() {
     return true;
   };
 
-  const updateProject = async (id: string, values: Partial<Tables<"projects">>, _tasks?: TaskDef[]) => {
+  const updateProject = async (id: string, values: Partial<Tables<"projects">> & { co_responsible_ids?: string[] }, _tasks?: TaskDef[]) => {
     if (isDemoMode) { toast({ title: "Modo Demo", description: "Ação simulada com sucesso." }); return true; }
-    const { error } = await supabase.from("projects").update(values).eq("id", id);
+    const { co_responsible_ids, ...projectValues } = values;
+    const { error } = await supabase.from("projects").update(projectValues).eq("id", id);
     if (error) {
       toast({ title: "Erro", description: error.message, variant: "destructive" });
       return false;
+    }
+    if (co_responsible_ids) {
+      const coRespError = await syncProjectCoResponsibles(id, co_responsible_ids);
+      if (coRespError) console.error("Erro ao salvar co-responsáveis do projeto:", coRespError);
     }
     await fetch();
     return true;
