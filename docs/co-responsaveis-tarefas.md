@@ -79,6 +79,20 @@ RLS: `task_co_responsibles` e `subtask_co_responsibles` usam
   mudanças (pré-existentes, documentados em `BUGS.md`/`CLAUDE.md`); zero erro novo.
 - `npm run lint` — **482 problems antes e depois**, idêntico; zero problema novo.
 
+## ⚠️ Atualização 2026-12-03 (revisão pré-aplicação)
+
+- O PR #30 foi mergeado na `main` **antes** da migration existir no banco. O
+  `TASK_SELECT` embute `task_co_responsibles(user_id)` na query de tarefas, então
+  enquanto a tabela não existir o PostgREST tende a falhar a query inteira: a lista
+  de tarefas pode estar quebrada em produção até a migration ser aplicada.
+- A migration original não tinha `GRANT` para `authenticated`/`service_role` nem
+  `NOTIFY pgrst, 'reload schema'`. Como a baseline foi dumpada sem privilégios, as
+  tabelas poderiam nascer com RLS correto e ainda assim devolver 42501. Os dois
+  foram adicionados ao fim da migration.
+- Script de aplicação com pré-checagem, transação única e verificação:
+  `aplicar-co-responsaveis.sh` (pasta vps-totum do Rael). Sem argumento só checa;
+  com `--aplicar` aplica.
+
 ## O que falta — ação manual no servidor (No-Fly Zone: banco de dados)
 
 Esta sessão não tem acesso de execução ao Postgres self-hosted
