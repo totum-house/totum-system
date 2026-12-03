@@ -63,6 +63,14 @@ export function TaskListView({ tasks, onTaskClick, showUnarchive, onUnarchive }:
                             <AvatarFallback className="text-[7px] bg-white/[0.1]">{task.responsible[0]}</AvatarFallback>
                           </Avatar>
                           {task.responsible}
+                          {task.coResponsibles && task.coResponsibles.length > 0 && (
+                            <span
+                              className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-white/[0.08] text-[8px] text-muted-foreground/80"
+                              title={task.coResponsibles.map((c) => c.name).join(", ")}
+                            >
+                              +{task.coResponsibles.length}
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <span className="text-xs text-muted-foreground/40">—</span>

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MultiSelect } from "./MultiSelect";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Target, Plus, Trash2, Trophy, TrendingUp, CheckCircle2, Clock, Loader2, Pencil } from "lucide-react";
 import { motion } from "framer-motion";
@@ -46,12 +47,14 @@ export function TaskGoals({ tasks, profiles, clients }: TaskGoalsProps) {
   const [startDate, setStartDate] = useState(new Date().toISOString().split("T")[0]);
   const [endDate, setEndDate] = useState("");
   const [responsibleId, setResponsibleId] = useState("");
+  const [coResponsibleIds, setCoResponsibleIds] = useState<string[]>([]);
   const [clientId, setClientId] = useState("");
 
   const goalsWithProgress = useMemo(() => {
     return goals.map((goal) => {
+      const trackedIds = goal.responsible_id ? [goal.responsible_id, ...(goal.co_responsible_ids || [])] : [];
       const relevantTasks = tasks.filter((t) => {
-        if (goal.responsible_id && t.responsibleId !== goal.responsible_id) return false;
+        if (trackedIds.length > 0 && (!t.responsibleId || !trackedIds.includes(t.responsibleId))) return false;
         if (goal.client_id && t.clientId !== goal.client_id) return false;
         return true;
       });
@@ -83,6 +86,7 @@ export function TaskGoals({ tasks, profiles, clients }: TaskGoalsProps) {
     setStartDate(new Date().toISOString().split("T")[0]);
     setEndDate("");
     setResponsibleId("");
+    setCoResponsibleIds([]);
     setClientId("");
     setEditingGoal(null);
   }, []);
@@ -97,6 +101,7 @@ export function TaskGoals({ tasks, profiles, clients }: TaskGoalsProps) {
     setStartDate(goal.start_date);
     setEndDate(goal.end_date || "");
     setResponsibleId(goal.responsible_id || "");
+    setCoResponsibleIds(goal.co_responsible_ids || []);
     setClientId(goal.client_id || "");
     setFormOpen(true);
   };
@@ -120,9 +125,10 @@ export function TaskGoals({ tasks, profiles, clients }: TaskGoalsProps) {
       client_id: clientId || null,
     };
 
+    const effectiveCoResponsibleIds = responsibleId ? coResponsibleIds.filter((id) => id !== responsibleId) : [];
     const error = editingGoal
-      ? await updateGoal(editingGoal.id, payload)
-      : await createGoal(payload as any);
+      ? await updateGoal(editingGoal.id, payload, effectiveCoResponsibleIds)
+      : await createGoal(payload as any, effectiveCoResponsibleIds);
 
     if (error) {
       toast({ title: editingGoal ? "Erro ao atualizar" : "Erro ao criar meta", description: error.message, variant: "destructive" });
@@ -199,6 +205,9 @@ export function TaskGoals({ tasks, profiles, clients }: TaskGoalsProps) {
             const responsibleName = goal.responsible_id
               ? profiles.find((p) => p.user_id === goal.responsible_id)?.full_name
               : null;
+            const coResponsibleNames = (goal.co_responsible_ids || [])
+              .map((id) => profiles.find((p) => p.user_id === id)?.full_name)
+              .filter((n): n is string => Boolean(n));
             const clientName = goal.client_id
               ? clients.find((c) => c.id === goal.client_id)?.name
               : null;
@@ -253,7 +262,12 @@ export function TaskGoals({ tasks, profiles, clients }: TaskGoalsProps) {
                     <Clock className="h-3 w-3" /> {periodLabel}
                   </span>
                   <span>{typeLabel}</span>
-                  {responsibleName && <span>👤 {responsibleName}</span>}
+                  {responsibleName && (
+                    <span>
+                      👤 {responsibleName}
+                      {coResponsibleNames.length > 0 && ` + ${coResponsibleNames.join(", ")}`}
+                    </span>
+                  )}
                   {clientName && <span>🏢 {clientName}</span>}
                 </div>
               </div>
@@ -323,7 +337,11 @@ export function TaskGoals({ tasks, profiles, clients }: TaskGoalsProps) {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Responsável (opcional)</Label>
-                <Select value={responsibleId || "all"} onValueChange={(v) => setResponsibleId(v === "all" ? "" : v)}>
+                <Select value={responsibleId || "all"} onValueChange={(v) => {
+                  const next = v === "all" ? "" : v;
+                  setResponsibleId(next);
+                  if (!next) setCoResponsibleIds([]);
+                }}>
                   <SelectTrigger className="bg-secondary border-border"><SelectValue placeholder="Todos" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Todos</SelectItem>
@@ -342,6 +360,20 @@ export function TaskGoals({ tasks, profiles, clients }: TaskGoalsProps) {
                 </Select>
               </div>
             </div>
+
+            {responsibleId && (
+              <div className="space-y-1.5">
+                <Label>Co-responsáveis (opcional)</Label>
+                <MultiSelect
+                  options={profiles.filter((p) => p.user_id !== responsibleId).map((p) => ({ value: p.user_id, label: p.full_name }))}
+                  selected={coResponsibleIds}
+                  onChange={setCoResponsibleIds}
+                  placeholder="Nenhum"
+                  allLabel="Nenhum"
+                />
+                <p className="text-[10px] text-muted-foreground/60">Tarefas destes usuários também contam para a meta.</p>
+              </div>
+            )}
           </div>
 
           <DialogFooter>

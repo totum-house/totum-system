@@ -47,7 +47,7 @@ const priorityRank: Record<string, number> = { urgente: 0, alta: 1, media: 2, ba
 const LIST_PAGE_SIZE = 25;
 
 export default function Tasks() {
-  const { tasks: supabaseTasks, loading, updateTaskStatus, updateTask, syncChecklist, deleteTask, completeTask, refetch, profiles, clients } = useSupabaseTasks();
+  const { tasks: supabaseTasks, loading, updateTaskStatus, updateTask, syncChecklist, syncTaskCoResponsibles, deleteTask, completeTask, refetch, profiles, clients } = useSupabaseTasks();
 
   const tasks = supabaseTasks.length > 0 || !loading ? supabaseTasks : initialTasks;
   
@@ -237,10 +237,17 @@ export default function Tasks() {
 
     const checklistChanged = !!selectedTask && selectedTask.id === updatedTask.id &&
       JSON.stringify(selectedTask.checklist) !== JSON.stringify(updatedTask.checklist);
+    const coResponsiblesChanged = !!selectedTask && selectedTask.id === updatedTask.id &&
+      JSON.stringify((selectedTask.coResponsibles || []).map((c) => c.id).sort()) !==
+        JSON.stringify((updatedTask.coResponsibles || []).map((c) => c.id).sort());
     setSelectedTask(updatedTask);
-    // Checklist vive em task_checklist_items; precisa ser gravado ANTES do update,
-    // porque updateTask recarrega a tarefa do banco (refreshTask).
+    // Checklist e co-responsáveis vivem em tabelas próprias; precisam ser
+    // gravados ANTES do update, porque updateTask recarrega a tarefa do banco
+    // (refreshTask).
     if (checklistChanged) await syncChecklist(updatedTask.id, updatedTask.checklist);
+    if (coResponsiblesChanged) {
+      await syncTaskCoResponsibles(updatedTask.id, (updatedTask.coResponsibles || []).map((c) => c.id));
+    }
     await updateTask(updatedTask.id, {
       title: updatedTask.title,
       responsible_id: updatedTask.responsibleId || null,

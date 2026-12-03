@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { MultiSelect } from "@/components/tasks/MultiSelect";
 import { useProjectFormData } from "@/hooks/useProjectFormData";
 import { Loader2, Plus, X, ChevronDown, ChevronRight } from "lucide-react";
 import { QuickAddDialog } from "@/components/shared/QuickAddDialog";
@@ -53,6 +54,7 @@ export function ProjectFormDialog({ open, onOpenChange, onSubmit, initialData, i
     name: "", client_id: "", contract_id: "", project_type_id: "",
     responsible_id: "", description: "", start_date: "", due_date: "",
   });
+  const [coResponsibleIds, setCoResponsibleIds] = useState<string[]>([]);
   const [tasks, setTasks] = useState<TaskDef[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [newTaskTitle, setNewTaskTitle] = useState("");
@@ -75,10 +77,12 @@ export function ProjectFormDialog({ open, onOpenChange, onSubmit, initialData, i
         });
         setTasks([]); // For editing, tasks are managed separately
         setSelectedTemplateId("");
+        setCoResponsibleIds(initialData.co_responsible_ids || []);
       } else {
         setForm({ name: "", client_id: "", contract_id: "", project_type_id: "", responsible_id: "", description: "", start_date: "", due_date: "" });
         setTasks([]);
         setSelectedTemplateId("");
+        setCoResponsibleIds([]);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,6 +158,7 @@ export function ProjectFormDialog({ open, onOpenChange, onSubmit, initialData, i
     if (form.contract_id) payload.contract_id = form.contract_id;
     if (form.project_type_id) payload.project_type_id = form.project_type_id;
     if (form.responsible_id) payload.responsible_id = form.responsible_id;
+    payload.co_responsible_ids = coResponsibleIds.filter((id) => id !== form.responsible_id);
     if (form.description) payload.description = form.description.trim();
     if (form.start_date) payload.start_date = form.start_date;
     if (form.due_date) payload.due_date = form.due_date;
@@ -244,12 +249,25 @@ export function ProjectFormDialog({ open, onOpenChange, onSubmit, initialData, i
             </div>
             <div className="space-y-2">
               <Label>Responsável</Label>
-              <Select value={form.responsible_id} onValueChange={(v) => setForm({ ...form, responsible_id: v })}>
+              <Select value={form.responsible_id} onValueChange={(v) => {
+                setForm({ ...form, responsible_id: v });
+                setCoResponsibleIds((prev) => prev.filter((id) => id !== v));
+              }}>
                 <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
                 <SelectContent>
                   {profiles.map((p) => <SelectItem key={p.user_id} value={p.user_id}>{p.full_name}</SelectItem>)}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Co-responsáveis</Label>
+              <MultiSelect
+                options={profiles.filter((p) => p.user_id !== form.responsible_id).map((p) => ({ value: p.user_id, label: p.full_name }))}
+                selected={coResponsibleIds}
+                onChange={setCoResponsibleIds}
+                placeholder="Nenhum"
+                allLabel="Nenhum"
+              />
             </div>
             <div className="space-y-2">
               <Label>Data Início</Label>

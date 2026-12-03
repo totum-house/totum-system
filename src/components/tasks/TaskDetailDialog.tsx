@@ -21,6 +21,7 @@ import {
   Pencil, Save, Undo2,
 } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { MultiSelect } from "./MultiSelect";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useTaskActivity } from "@/hooks/useTaskActivity";
 import { UnsavedChangesDialog } from "@/components/shared";
@@ -46,6 +47,7 @@ interface EditableFields {
   type: TaskType;
   responsibleId?: string;
   responsible?: string;
+  coResponsibles?: Task["coResponsibles"];
   startDate?: string;
   dueDate?: string;
 }
@@ -59,6 +61,7 @@ function pickEditable(task: Task): EditableFields {
     type: task.type,
     responsibleId: task.responsibleId,
     responsible: task.responsible,
+    coResponsibles: task.coResponsibles,
     startDate: task.startDate,
     dueDate: task.dueDate,
   };
@@ -387,6 +390,37 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdate, onDelete,
                   <p className="text-xs h-8 flex items-center">{task.responsible || "Sem responsável"}</p>
                 )}
               </div>
+              <div>
+                <label className="text-[10px] text-muted-foreground/70 uppercase tracking-wider mb-1 block">Co-responsáveis</label>
+                {editMode ? (
+                  <MultiSelect
+                    options={profiles
+                      .filter((p) => p.user_id !== draft.responsibleId)
+                      .map((p) => ({ value: p.user_id, label: p.full_name }))}
+                    selected={(draft.coResponsibles || []).map((c) => c.id)}
+                    onChange={(values) => updateDraft({
+                      coResponsibles: values.map((id) => {
+                        const existing = (draft.coResponsibles || []).find((c) => c.id === id);
+                        if (existing) return existing;
+                        const p = profiles.find((pr) => pr.user_id === id);
+                        return { id, name: p?.full_name || "" };
+                      }),
+                    })}
+                    placeholder="Nenhum"
+                    allLabel="Nenhum"
+                  />
+                ) : (
+                  <p className="text-xs h-8 flex items-center truncate">
+                    {(task.coResponsibles || []).length > 0
+                      ? task.coResponsibles!.map((c) => c.name).join(", ")
+                      : "Nenhum"}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Type */}
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] text-muted-foreground/70 uppercase tracking-wider mb-1 block">Tipo</label>
                 {editMode ? (

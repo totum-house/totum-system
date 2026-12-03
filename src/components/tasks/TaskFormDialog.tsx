@@ -18,7 +18,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { MultiSelect } from "./MultiSelect";
 import { supabase } from "@/integrations/supabase/client";
+import type { TablesInsert } from "@/integrations/supabase/types";
 import { toast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { attachOrganizationId } from "@/lib/tenant";
@@ -69,6 +71,7 @@ export function TaskFormDialog({
   const [description, setDescription] = useState("");
   const [clientId, setClientId] = useState("");
   const [responsibleId, setResponsibleId] = useState("");
+  const [coResponsibleIds, setCoResponsibleIds] = useState<string[]>([]);
   const [priority, setPriority] = useState("media");
   const [taskType, setTaskType] = useState("outro");
   const [startDate, setStartDate] = useState("");
@@ -97,14 +100,14 @@ export function TaskFormDialog({
     const initialStart = startDate || new Date().toISOString().split("T")[0];
     if (!startDate) setStartDate(initialStart);
     baselineRef.current = JSON.stringify({
-      title, description, clientId, responsibleId, priority, taskType,
+      title, description, clientId, responsibleId, coResponsibleIds, priority, taskType,
       startDate: initialStart, dueDate, checklistItems, subtaskItems, isRecurring,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const isDirty = open && baselineRef.current !== "" && baselineRef.current !== JSON.stringify({
-    title, description, clientId, responsibleId, priority, taskType,
+    title, description, clientId, responsibleId, coResponsibleIds, priority, taskType,
     startDate, dueDate, checklistItems, subtaskItems, isRecurring,
   });
 
@@ -146,6 +149,7 @@ export function TaskFormDialog({
     setDescription("");
     setClientId("");
     setResponsibleId("");
+    setCoResponsibleIds([]);
     setPriority("media");
     setTaskType("outro");
     setStartDate("");
@@ -321,6 +325,15 @@ export function TaskFormDialog({
       await supabase.from("task_checklist_items").insert(items);
     }
 
+    // Insert co-responsibles
+    if (coResponsibleIds.length > 0 && taskData) {
+      const rows = coResponsibleIds.map((userId) =>
+        attachOrganizationId({ task_id: taskData.id, user_id: userId }, tenant.organization_id)
+      ) as TablesInsert<"task_co_responsibles">[];
+      const { error: coRespErr } = await supabase.from("task_co_responsibles").insert(rows);
+      if (coRespErr) console.error("Erro ao salvar co-responsáveis:", coRespErr);
+    }
+
     // Insert real subtasks
     if (subtaskItems.length > 0 && taskData) {
       const subs = subtaskItems.map((title, i) => ({
@@ -383,7 +396,11 @@ export function TaskFormDialog({
             </div>
             <div className="space-y-2">
               <Label>Responsável *</Label>
-              <Select value={responsibleId} onValueChange={(v) => { setResponsibleId(v); setErrors((er) => ({ ...er, responsibleId: "" })); }}>
+              <Select value={responsibleId} onValueChange={(v) => {
+                setResponsibleId(v);
+                setCoResponsibleIds((prev) => prev.filter((id) => id !== v));
+                setErrors((er) => ({ ...er, responsibleId: "" }));
+              }}>
                 <SelectTrigger className={`bg-white/[0.04] border-border ${errors.responsibleId ? "border-destructive" : ""}`}><SelectValue placeholder="Selecione" /></SelectTrigger>
                 <SelectContent>
                   {profiles.map((p) => <SelectItem key={p.user_id} value={p.user_id}>{p.full_name}</SelectItem>)}
@@ -391,6 +408,18 @@ export function TaskFormDialog({
               </Select>
               {errors.responsibleId && <p className="text-xs text-destructive">{errors.responsibleId}</p>}
             </div>
+          </div>
+
+          {/* Co-responsible */}
+          <div className="space-y-2">
+            <Label>Co-responsáveis</Label>
+            <MultiSelect
+              options={profiles.filter((p) => p.user_id !== responsibleId).map((p) => ({ value: p.user_id, label: p.full_name }))}
+              selected={coResponsibleIds}
+              onChange={setCoResponsibleIds}
+              placeholder="Nenhum"
+              allLabel="Nenhum"
+            />
           </div>
 
           {/* Priority + Type */}
