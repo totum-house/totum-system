@@ -79,3 +79,18 @@ CREATE POLICY "Org members can manage subtask_co_responsibles" ON totum_system.s
     TO authenticated
     USING (totum_system.can_access_task((SELECT s.task_id FROM totum_system.subtasks s WHERE s.id = subtask_id)))
     WITH CHECK (totum_system.can_access_task((SELECT s.task_id FROM totum_system.subtasks s WHERE s.id = subtask_id)));
+
+
+-- Grants explícitos: a baseline foi dumpada sem privilégios, então não dá para
+-- confiar em default privileges do schema totum_system. Sem isso as tabelas
+-- nascem com RLS correto mas o frontend recebe "permission denied" (42501).
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+    totum_system.task_co_responsibles,
+    totum_system.project_co_responsibles,
+    totum_system.task_goal_co_responsibles,
+    totum_system.subtask_co_responsibles
+    TO authenticated, service_role;
+
+-- PostgREST só enxerga as tabelas novas (e o embed task_co_responsibles(user_id)
+-- do TASK_SELECT) depois de recarregar o cache de schema.
+NOTIFY pgrst, 'reload schema';
