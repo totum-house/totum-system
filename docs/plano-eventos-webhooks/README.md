@@ -818,7 +818,7 @@ echo "$SEGREDO"
 echo "=================================================================="
 ```
 
-- Habilita o `pg_net` só se a pré-checagem da seção 9 mostrou que ele está disponível e ainda não instalado:
+- Habilita o `pg_net` só se a pré-checagem da seção 9 mostrou que ele está disponível e ainda não instalado (em 2026-12-09 ele **já estava instalado**, então este comando fica de fora):
 
 ```bash
 docker exec -i "$C" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_net;"
@@ -830,7 +830,7 @@ O segredo nunca vai para o chat, para o repo nem para o PR. O Israel copia do te
 
 ### 8.4 Varredura das retentativas (uma das duas)
 
-**Com pg_cron** (se a pré-checagem mostrou que existe):
+**Com pg_cron** (é o caso da VPS: disponível e pré-carregado, falta só instalar, e o comando abaixo instala):
 
 ```bash
 docker exec -i supa-core-db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_cron; SELECT cron.schedule('totum-webhook-sweep', '* * * * *', 'SELECT totum_system.sweep_webhook_deliveries()');"
@@ -851,6 +851,16 @@ Como ler o resultado:
 - `pg_net` aparece e está em `shared_preload_libraries`: aviso imediato disponível (se `installed_version` estiver vazio, o script do PR 2 instala).
 - `pg_net` não aparece: o PR 2 funciona só com a varredura (atraso de até 1 minuto). Não mexa na configuração do Postgres para forçar; avise o Israel e siga.
 - `pg_cron` aparece: use a varredura por pg_cron. Senão, n8n.
+
+**Resultado da pré-checagem (rodada pelo Israel em 2026-12-09):**
+
+| Item | Resultado | O que significa |
+|---|---|---|
+| `pg_net` | instalado, versão 0.20.3, e está em `shared_preload_libraries` | Aviso imediato ao dispatcher disponível. **Não rode** o `CREATE EXTENSION pg_net` da seção 8.3 |
+| `pg_cron` | disponível (1.6.4) e pré-carregado, mas **não instalado** | A varredura usa pg_cron (primeiro comando da seção 8.4, que instala a extensão). Não precisa de n8n para isso |
+| Postgres | 17.6 | O SQL foi testado em Postgres 16. Não usa nada que mude no 17, mas o ensaio em transação desfeita do script da VPS é a confirmação real |
+
+Então, no PR 2: caminho com `pg_net` para o aviso imediato e `pg_cron` para a varredura. Ponto de atenção na conferência do script: se `to_regproc('net.http_post')` vier verdadeiro mas o primeiro webhook demorar cerca de 1 minuto, o dono das funções não tem permissão de executar `net.http_post`; nesse caso pare e avise o Israel, não saia concedendo permissão por conta própria.
 
 **Perguntas em aberto (o executor deve perguntar antes do PR 2):**
 
