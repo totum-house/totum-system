@@ -1,0 +1,69 @@
+== 1 url: aceita https publico, barra o resto (t,f,f,f,f,f,f,f,f)
+t|f|f|f|f|f|f|f|f
+== 2 admin comum (nao master) nao cria, nao le, nao insere direto
+psql:pr2_teste.sql:19: ERROR:  Apenas usuários master gerenciam webhooks
+CONTEXT:  PL/pgSQL function assert_can_manage_webhooks() line 7 at RAISE
+SQL statement "SELECT totum_system.assert_can_manage_webhooks()"
+PL/pgSQL function create_webhook_subscription(text,text,uuid,text[]) line 7 at PERFORM
+psql:pr2_teste.sql:21: ERROR:  permission denied for table webhook_subscriptions
+== 3 master cria (recebe secret uma vez) e depois NAO consegue ler a coluna secret
+criado, secret ok=|t
+Grok Bot|https://n8n.example.com/webhook/grok|t
+psql:pr2_teste.sql:27: ERROR:  permission denied for table webhook_subscriptions
+== 4 admin comum ve 0 assinaturas (RLS)
+0
+== 5 service_role (rota da API) cria segunda assinatura para a org1; url ruim e recusada
+criado=|t
+psql:pr2_teste.sql:35: ERROR:  URL inválida: use https com domínio público
+CONTEXT:  PL/pgSQL function create_webhook_subscription(text,text,uuid,text[]) line 12 at RAISE
+== 6 mover tarefa da org1 gera 2 entregas pendentes; org2 gera 0
+11111111-1111-1111-1111-111111111111|pending|2
+== 7 authenticated/anon nao executam claim (permission denied)
+psql:pr2_teste.sql:41: ERROR:  permission denied for function claim_webhook_deliveries
+== 8 claim devolve 2 com url+secret+evento; segundo claim imediato devolve 0 (travadas)
+1|task.status_changed|1|https://n8n.example.com/webhook/grok|t|em_andamento|T1 renomeada
+2|task.status_changed|1|https://hermes.example.com/hook|t|em_andamento|T1 renomeada
+segundo claim=|0
+== 9 sucesso na 1a; falha 500 na 2a -> pending com backoff de 1 min
+delivered
+pending
+t|delivered|1|200|0
+f|pending|1|500|60
+Grok Bot|0|t|f
+Hermes|1|f|t
+== 10 backoff completo: 5 falhas seguintes -> 300,1800,7200,18000 e na 6a tentativa dead
+psql:pr2_teste.sql:66: NOTICE:  tentativa 2 -> pending (proxima em 300s)
+psql:pr2_teste.sql:66: NOTICE:  tentativa 3 -> pending (proxima em 1800s)
+psql:pr2_teste.sql:66: NOTICE:  tentativa 4 -> pending (proxima em 7200s)
+psql:pr2_teste.sql:66: NOTICE:  tentativa 5 -> pending (proxima em 18000s)
+psql:pr2_teste.sql:66: NOTICE:  tentativa 6 -> dead (proxima em -1s)
+delivered|1|
+dead|6|timeout
+== 11 completar entrega ja finalizada nao muda nada (idempotente)
+delivered
+delivered
+== 12 ping de teste (master) cria entrega webhook.ping sem evento
+ping id>0=|t
+webhook.ping|t
+== 13 assinatura desativada: pendente vira dead no proximo claim e nao recebe novos eventos
+Grok Bot|pending|webhook.ping
+Grok Bot|pending|task.status_changed
+== 14 HTTP 410 desativa a assinatura
+dead
+Grok Bot|f
+Hermes|f
+== 15 pg_net ausente: ping nao faz nada e nao quebra; com net.http_post falso: 1 chamada por statement
+
+entregas pendentes novas (31 tarefas x 2 assinaturas)=|63
+chamadas net.http_post=|1|https://totum.pixelsystem.online/api/webhooks/dispatch|segredo-teste|15000
+== 16 net.http_post que explode nao bloqueia mover tarefa
+psql:pr2_teste.sql:95: WARNING:  ping_webhook_dispatcher falhou: pg_net fora do ar (P0001)
+status salvo=|pendente|65
+== 16b sweep: com pendente vencida avisa (t); sem pendente vencida nao avisa (f)
+psql:pr2_teste.sql:98: WARNING:  ping_webhook_dispatcher falhou: pg_net fora do ar (P0001)
+t
+f
+== 17 service_role nao le webhook_dispatch_config
+psql:pr2_teste.sql:102: ERROR:  permission denied for table webhook_dispatch_config
+== 18 excluir assinatura apaga as entregas dela (cascade)
+0

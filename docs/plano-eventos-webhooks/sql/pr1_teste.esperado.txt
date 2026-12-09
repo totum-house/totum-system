@@ -1,0 +1,38 @@
+== 0 insert nao gera evento (esperado 0)
+0
+== 1 usuario logado move T1 para status personalizado (actor user, labels resolvidos)
+T1|pendente|Pendente|refazer_x1|Refazer/Alterar|user|a0000000-0000-0000-0000-000000000001
+== 2 usuario logado tenta forjar header de api key (deve continuar actor user)
+refazer_x1|pausado|Aguardando|user|
+== 3 service_role com header (API): actor api_key
+pausado|concluido|api_key|99999999-9999-4999-8999-999999999999
+== 4 service_role sem header (edge function) e header lixo: actor system
+concluido|arquivado|Arquivada|system|t
+== 5 request.headers com JSON invalido nao quebra o update (WARNING, tarefa salva)
+psql:pr1_teste.sql:38: WARNING:  log_task_status_event falhou para a tarefa 70000000-0000-0000-0000-000000000001: invalid input syntax for type json (22P02)
+status salvo=|pendente
+== 6 update sem mudar status e update de outro campo: nenhum evento novo
+novos=|0
+== 7 movimento em massa (1 statement, 2 tarefas da org1) gera 2 eventos, actor system (psql direto)
+novos=|2
+== 8 isolamento: evento da org2 so na org2
+11111111-1111-1111-1111-111111111111|6
+22222222-2222-2222-2222-222222222222|1
+== 9 authenticated e anon nao leem tabela nem view (esperado: permission denied x4)
+psql:pr1_teste.sql:52: ERROR:  permission denied for table task_status_events
+psql:pr1_teste.sql:52: ERROR:  permission denied for view task_status_events_feed
+psql:pr1_teste.sql:53: ERROR:  permission denied for table task_status_events
+psql:pr1_teste.sql:53: ERROR:  permission denied for view task_status_events_feed
+== 10 service_role le; view esconde eventos com menos de 2s
+tabela=|7
+feed agora=|0
+
+feed depois de 2s=|7
+== 11 status invalido continua barrado pelo validate_task_status e nao gera evento
+psql:pr1_teste.sql:59: ERROR:  Status de tarefa inválido: nao_existe
+CONTEXT:  PL/pgSQL function validate_task_status() line 14 at RAISE
+== 12 excluir tarefa preserva eventos
+eventos da tarefa excluida=|1
+== 13 falha forcada no insert do evento (constraint) nao bloqueia o update
+psql:pr1_teste.sql:65: WARNING:  log_task_status_event falhou para a tarefa 70000000-0000-0000-0000-000000000001: new row for relation "task_status_events" violates check constraint "tmp_break" (23514)
+status salvo=|pausado
