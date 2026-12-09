@@ -25,6 +25,8 @@ Organização sem nenhuma linha em `task_statuses` continua vendo as 4 colunas p
 
 ## Aplicar em produção
 
+> **Status: aplicada em 2026-12-09** no `supa-core-db` via script na VPS (`docker exec supa-core-db psql ... --single-transaction`). Backup: `/root/backup_tasks_status_20261209-144806.dump` e tabela `totum_system._bkp_tasks_status_20261209` (snapshot `id, status`; pode ser removida após validação). Conferência: `tasks.status` = `text`, 0 de 741 tarefas com status alterado, `task_statuses` e as 3 funções criadas.
+
 1. Backup (o projeto tem a regra de backup antes de mexer em produção):
    ```bash
    pg_dump --schema=totum_system --table=totum_system.tasks -Fc -f tasks_antes_status.dump "$DATABASE_URL"
