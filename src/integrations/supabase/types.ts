@@ -3291,6 +3291,42 @@ export type Database = {
           },
         ]
       }
+      task_statuses: {
+        Row: {
+          color: string | null
+          created_at: string
+          id: string
+          is_system: boolean
+          key: string
+          label: string
+          organization_id: string
+          position: number
+          updated_at: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          id?: string
+          is_system?: boolean
+          key: string
+          label: string
+          organization_id: string
+          position?: number
+          updated_at?: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          id?: string
+          is_system?: boolean
+          key?: string
+          label?: string
+          organization_id?: string
+          position?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       tasks: {
         Row: {
           actual_minutes: number | null
@@ -3319,7 +3355,7 @@ export type Database = {
           sla_resolution_deadline: string | null
           sla_response_deadline: string | null
           start_date: string | null
-          status: Database["public"]["Enums"]["task_status"]
+          status: string
           task_type: Database["public"]["Enums"]["task_type"]
           title: string
           updated_at: string
@@ -3351,7 +3387,7 @@ export type Database = {
           sla_resolution_deadline?: string | null
           sla_response_deadline?: string | null
           start_date?: string | null
-          status?: Database["public"]["Enums"]["task_status"]
+          status?: string
           task_type?: Database["public"]["Enums"]["task_type"]
           title: string
           updated_at?: string
@@ -3383,7 +3419,7 @@ export type Database = {
           sla_resolution_deadline?: string | null
           sla_response_deadline?: string | null
           start_date?: string | null
-          status?: Database["public"]["Enums"]["task_status"]
+          status?: string
           task_type?: Database["public"]["Enums"]["task_type"]
           title?: string
           updated_at?: string
@@ -3488,6 +3524,7 @@ export type Database = {
       }
       can_access_org: { Args: { _organization_id: string }; Returns: boolean }
       can_access_task: { Args: { _task_id: string }; Returns: boolean }
+      can_manage_task_statuses: { Args: never; Returns: boolean }
       can_access_task_attachment_path: {
         Args: { _path: string }
         Returns: boolean

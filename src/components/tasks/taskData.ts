@@ -1,4 +1,11 @@
-export type TaskStatus = "pendente" | "em_andamento" | "pausado" | "concluido" | "arquivado";
+/** Status fixos do sistema. "concluido" e "arquivado" têm regra de negócio própria. */
+export type SystemTaskStatus = "pendente" | "em_andamento" | "pausado" | "concluido" | "arquivado";
+/**
+ * Status de tarefa: um dos de sistema ou a chave de um status personalizado da
+ * organização (tabela task_statuses). O `string & {}` mantém o autocomplete
+ * dos valores de sistema sem fechar o tipo.
+ */
+export type TaskStatus = SystemTaskStatus | (string & {});
 export type TaskPriority = "baixa" | "media" | "alta" | "urgente";
 export type TaskType = "conteudo" | "trafego" | "reuniao" | "relatorio" | "design" | "desenvolvimento" | "outro";
 export type RecurrenceType = "diaria" | "semanal" | "mensal" | "personalizada";
@@ -18,7 +25,8 @@ export interface ChecklistItem {
 export interface Subtask {
   id: string;
   title: string;
-  status: TaskStatus;
+  // Subtarefas continuam no enum do banco: só aceitam status de sistema.
+  status: SystemTaskStatus;
   responsible?: string;
   dueDate?: string;
 }
@@ -75,7 +83,7 @@ export interface Task {
 }
 
 // Status config
-export const statusConfig: Record<TaskStatus, { label: string; color: string; bgColor: string }> = {
+export const statusConfig: Record<SystemTaskStatus, { label: string; color: string; bgColor: string }> = {
   pendente: { label: "Pendente", color: "text-muted-foreground", bgColor: "bg-white/[0.06]" },
   em_andamento: { label: "Em andamento", color: "text-blue-400", bgColor: "bg-blue-500/10" },
   pausado: { label: "Pausado", color: "text-amber-400", bgColor: "bg-amber-500/10" },
@@ -109,7 +117,45 @@ export const recurrenceLabels: Record<RecurrenceType, string> = {
 
 export const weekDayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
-export const statusColumns: TaskStatus[] = ["pendente", "em_andamento", "pausado", "concluido"];
+/** Colunas padrão do Kanban (antes de qualquer personalização da organização). */
+export const statusColumns: SystemTaskStatus[] = ["pendente", "em_andamento", "pausado", "concluido"];
+
+/** Coluna do Kanban já resolvida (padrão com override ou personalizada). */
+export interface TaskStatusDef {
+  key: string;
+  label: string;
+  /** Cor em hex (#rrggbb), usada no ponto e no título da coluna. */
+  color: string;
+  position: number;
+  isSystem: boolean;
+}
+
+/** Paleta oferecida ao criar/editar coluna. */
+export const statusColorOptions = [
+  "#9ca3af", // cinza
+  "#3b82f6", // azul
+  "#06b6d4", // ciano
+  "#8b5cf6", // roxo
+  "#ec4899", // rosa
+  "#e00000", // vermelho Totum
+  "#f59e0b", // âmbar
+  "#10b981", // verde
+];
+
+export const defaultStatusDefs: TaskStatusDef[] = [
+  { key: "pendente", label: statusConfig.pendente.label, color: "#9ca3af", position: 0, isSystem: true },
+  { key: "em_andamento", label: statusConfig.em_andamento.label, color: "#3b82f6", position: 1, isSystem: true },
+  { key: "pausado", label: statusConfig.pausado.label, color: "#f59e0b", position: 2, isSystem: true },
+  { key: "concluido", label: statusConfig.concluido.label, color: "#10b981", position: 3, isSystem: true },
+];
+
+/** Metadados de exibição de qualquer status, inclusive "arquivado" e chaves desconhecidas. */
+export function resolveStatusMeta(statuses: TaskStatusDef[], key: string): { label: string; color: string } {
+  const found = statuses.find((s) => s.key === key);
+  if (found) return { label: found.label, color: found.color };
+  if (key === "arquivado") return { label: statusConfig.arquivado.label, color: "#6b7280" };
+  return { label: key, color: "#9ca3af" };
+}
 
 // Initial mock tasks
 export const initialTasks: Task[] = [

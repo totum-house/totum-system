@@ -11,10 +11,11 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
-  Task, Subtask, ChecklistItem, TaskComment, TaskStatus, TaskPriority,
+  Task, Subtask, ChecklistItem, TaskComment, TaskStatus, SystemTaskStatus, TaskPriority,
   statusConfig, priorityConfig, typeLabels, TaskType,
   RecurrenceType, recurrenceLabels, weekDayLabels, RecurrenceConfig,
 } from "./taskData";
+import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import {
   CheckCircle2, Circle, Plus, Trash2, User, Calendar, Clock,
   MessageSquare, History, ChevronDown, Send, RefreshCw, FileText, ListTree,
@@ -81,6 +82,7 @@ function validateEditable(d: EditableFields): Record<string, string> {
 }
 
 export function TaskDetailDialog({ task, open, onOpenChange, onUpdate, onDelete, profiles = [] }: TaskDetailDialogProps) {
+  const { statuses: statusDefs, getStatusMeta } = useTaskStatuses();
   type TabKey = "summary" | "details" | "subtasks" | "recurrence" | "comments" | "history";
   const TAB_STORAGE_KEY = "taskDetailDialog.activeTab";
   const validTabs: TabKey[] = ["summary", "details", "subtasks", "recurrence", "comments", "history"];
@@ -193,12 +195,12 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdate, onDelete,
   const addSubtask = () => {
     if (!newSubtask.trim()) return;
     update({
-      subtasks: [...task.subtasks, { id: crypto.randomUUID(), title: newSubtask, status: "pendente" as TaskStatus }],
+      subtasks: [...task.subtasks, { id: crypto.randomUUID(), title: newSubtask, status: "pendente" as SystemTaskStatus }],
     });
     setNewSubtask("");
   };
 
-  const updateSubtaskStatus = (id: string, status: TaskStatus) => {
+  const updateSubtaskStatus = (id: string, status: SystemTaskStatus) => {
     update({
       subtasks: task.subtasks.map((s) => s.id === id ? { ...s, status } : s),
     });
@@ -333,13 +335,14 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdate, onDelete,
                   <Select value={draft.status} onValueChange={(v) => updateDraft({ status: v as TaskStatus })}>
                     <SelectTrigger className={selectClasses}><SelectValue /></SelectTrigger>
                     <SelectContent className={selectContentClasses}>
-                      {(Object.keys(statusConfig) as TaskStatus[]).map((s) => (
-                        <SelectItem key={s} value={s} className={selectItemClasses}>{statusConfig[s].label}</SelectItem>
+                      {statusDefs.map((s) => (
+                        <SelectItem key={s.key} value={s.key} className={selectItemClasses}>{s.label}</SelectItem>
                       ))}
+                      <SelectItem value="arquivado" className={selectItemClasses}>{statusConfig.arquivado.label}</SelectItem>
                     </SelectContent>
                   </Select>
                 ) : (
-                  <p className="text-xs h-8 flex items-center">{statusConfig[task.status]?.label || task.status}</p>
+                  <p className="text-xs h-8 flex items-center">{getStatusMeta(task.status).label}</p>
                 )}
               </div>
               <div>
@@ -560,13 +563,13 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdate, onDelete,
                     </span>
                     <Select
                       value={sub.status}
-                      onValueChange={(v) => updateSubtaskStatus(sub.id, v as TaskStatus)}
+                      onValueChange={(v) => updateSubtaskStatus(sub.id, v as SystemTaskStatus)}
                     >
                       <SelectTrigger className="bg-transparent border-0 h-6 text-[10px] w-auto px-1.5 focus:ring-0">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className={selectContentClasses}>
-                        {(Object.keys(statusConfig) as TaskStatus[]).map((s) => (
+                        {(Object.keys(statusConfig) as SystemTaskStatus[]).map((s) => (
                           <SelectItem key={s} value={s} className={selectItemClasses}>{statusConfig[s].label}</SelectItem>
                         ))}
                       </SelectContent>
