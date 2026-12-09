@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import type { Tables, TablesInsert, Enums } from "@/integrations/supabase/types";
-import { Task, TaskStatus, RecurrenceType, RecurrenceConfig } from "@/components/tasks/taskData";
+import { Task, TaskStatus, SystemTaskStatus, RecurrenceType, RecurrenceConfig } from "@/components/tasks/taskData";
 import { useDemo } from "@/contexts/DemoContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { attachOrganizationId } from "@/lib/tenant";
@@ -61,7 +61,7 @@ function mapTaskRow(t: any, profileMap: ProfileMap): Task {
     subtasks: (t.subtasks || []).map((s: any) => ({
       id: s.id,
       title: s.title,
-      status: s.status as TaskStatus,
+      status: s.status as SystemTaskStatus,
       responsible: s.responsible_id ? profileMap.get(s.responsible_id)?.name : undefined,
       dueDate: s.due_date || undefined,
     })),
@@ -212,7 +212,7 @@ export function useSupabaseTasks() {
     }
     const { error } = await supabase
       .from("tasks")
-      .update({ status: newStatus as Enums<"task_status"> })
+      .update({ status: newStatus })
       .eq("id", taskId);
 
     if (error) {

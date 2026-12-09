@@ -1,8 +1,15 @@
 import { motion } from "framer-motion";
 import { memo } from "react";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
-import { Task, TaskStatus, statusConfig, statusColumns, priorityConfig, recurrenceLabels } from "./taskData";
-import { Clock, RefreshCw } from "lucide-react";
+import { Task, TaskStatus, TaskStatusDef, defaultStatusDefs, priorityConfig, recurrenceLabels } from "./taskData";
+import { ArrowLeft, ArrowRight, Clock, MoreHorizontal, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatDateOnly, isPastDateOnly } from "@/lib/dates";
@@ -16,6 +23,14 @@ interface TaskKanbanProps {
   onToggleTask?: (taskId: string) => void;
   /** Seleciona/limpa uma coluna inteira. */
   onToggleColumn?: (taskIds: string[], select: boolean) => void;
+  /** Colunas na ordem de exibição. Padrão: os 4 status de sistema. */
+  statuses?: TaskStatusDef[];
+  /** Mostra os controles de gerenciar colunas (só admin/diretor/master). */
+  canManageStatuses?: boolean;
+  onAddStatus?: () => void;
+  onEditStatus?: (status: TaskStatusDef) => void;
+  onMoveStatus?: (status: TaskStatusDef, direction: -1 | 1) => void;
+  onDeleteStatus?: (status: TaskStatusDef) => void;
 }
 
 function TaskKanbanComponent({
@@ -25,13 +40,21 @@ function TaskKanbanComponent({
   selectedIds,
   onToggleTask,
   onToggleColumn,
+  statuses = defaultStatusDefs,
+  canManageStatuses = false,
+  onAddStatus,
+  onEditStatus,
+  onMoveStatus,
+  onDeleteStatus,
 }: TaskKanbanProps) {
   const selectable = Boolean(onToggleTask);
   const selectedSet = new Set(selectedIds || []);
-  const columns = statusColumns.map((status) => ({
-    status,
-    ...statusConfig[status],
-    tasks: tasks.filter((t) => t.status === status),
+  const columns = statuses.map((def) => ({
+    status: def.key,
+    label: def.label,
+    color: def.color,
+    def,
+    tasks: tasks.filter((t) => t.status === def.key),
   }));
 
   const handleDragEnd = (result: DropResult) => {
@@ -43,13 +66,51 @@ function TaskKanbanComponent({
 
   return (
     <DragDropContext onDragEnd={handleDragEnd}>
-      <div className="grid grid-cols-4 gap-4 h-full min-h-[500px]">
-        {columns.map((col) => (
-          <div key={col.status} className="flex flex-col">
-            <div className="flex items-center gap-2 mb-3 px-1">
-              <div className={`h-2 w-2 rounded-full ${col.status === "pendente" ? "bg-white/30" : col.status === "em_andamento" ? "bg-blue-500" : col.status === "pausado" ? "bg-amber-500" : "bg-emerald-500"}`} />
-              <span className={`text-xs font-semibold uppercase tracking-wider ${col.color}`}>{col.label}</span>
+      {/* Até 4 colunas preenchem a largura; a partir daí o quadro rola na horizontal. */}
+      <div className="flex gap-4 h-full min-h-[500px] overflow-x-auto pb-2 scrollbar-thin">
+        {columns.map((col, colIndex) => (
+          <div key={col.status} className="flex flex-col flex-1 min-w-[260px]">
+            <div className="group/col flex items-center gap-2 mb-3 px-1 min-h-6">
+              <div className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: col.color }} />
+              <span className="text-xs font-semibold uppercase tracking-wider truncate" style={{ color: col.color }} title={col.label}>
+                {col.label}
+              </span>
               <span className="text-[10px] text-muted-foreground/80 font-heading">{col.tasks.length}</span>
+              {canManageStatuses && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="ml-auto rounded p-0.5 text-muted-foreground/70 opacity-60 hover:opacity-100 hover:bg-white/[0.06] focus-visible:opacity-100 group-hover/col:opacity-100"
+                      aria-label={`Opções da coluna ${col.label}`}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem onSelect={() => onEditStatus?.(col.def)}>
+                      <Pencil className="h-3.5 w-3.5 mr-2" /> Renomear / cor
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={colIndex === 0} onSelect={() => onMoveStatus?.(col.def, -1)}>
+                      <ArrowLeft className="h-3.5 w-3.5 mr-2" /> Mover para a esquerda
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={colIndex === columns.length - 1} onSelect={() => onMoveStatus?.(col.def, 1)}>
+                      <ArrowRight className="h-3.5 w-3.5 mr-2" /> Mover para a direita
+                    </DropdownMenuItem>
+                    {!col.def.isSystem && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onSelect={() => onDeleteStatus?.(col.def)}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 mr-2" /> Excluir coluna
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               {selectable && col.tasks.length > 0 && (() => {
                 const columnIds = col.tasks.map((t) => t.id);
                 const allSelected = columnIds.every((id) => selectedSet.has(id));
@@ -59,7 +120,7 @@ function TaskKanbanComponent({
                     onCheckedChange={() => onToggleColumn?.(columnIds, !allSelected)}
                     aria-label={`Selecionar todas as tarefas de ${col.label}`}
                     title={allSelected ? "Limpar seleção da coluna" : "Selecionar coluna inteira"}
-                    className="ml-auto h-3.5 w-3.5 border-white/30"
+                    className={`${canManageStatuses ? "" : "ml-auto "}h-3.5 w-3.5 border-white/30`}
                   />
                 );
               })()}
@@ -191,6 +252,18 @@ function TaskKanbanComponent({
             </Droppable>
           </div>
         ))}
+        {canManageStatuses && onAddStatus && (
+          <div className="flex flex-col w-44 shrink-0">
+            <div className="mb-3 min-h-6" />
+            <button
+              type="button"
+              onClick={onAddStatus}
+              className="flex h-20 items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.12] text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground hover:bg-white/[0.02] transition-colors"
+            >
+              <Plus className="h-4 w-4" /> Nova coluna
+            </button>
+          </div>
+        )}
       </div>
     </DragDropContext>
   );

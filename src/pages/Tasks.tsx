@@ -13,7 +13,9 @@ import { TaskCompletionDialog } from "@/components/tasks/TaskCompletionDialog";
 import { TaskFormDialog } from "@/components/tasks/TaskFormDialog";
 import { PaginationControls } from "@/components/shared/PaginationControls";
 import { calculateNextDueDate } from "@/lib/recurrence";
-import { Task, TaskStatus, initialTasks, statusConfig, statusColumns } from "@/components/tasks/taskData";
+import { Task, TaskStatus, TaskStatusDef, initialTasks } from "@/components/tasks/taskData";
+import { TaskStatusFormDialog, DeleteTaskStatusDialog } from "@/components/tasks/TaskStatusDialogs";
+import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import { Confetti } from "@/components/tasks/Confetti";
 import { LoadingState } from "@/components/shared/LoadingState";
 
@@ -50,6 +52,19 @@ export default function Tasks() {
   const { tasks: supabaseTasks, loading, updateTaskStatus, updateTask, syncChecklist, syncTaskCoResponsibles, deleteTask, completeTask, refetch, profiles, clients } = useSupabaseTasks();
 
   const tasks = supabaseTasks.length > 0 || !loading ? supabaseTasks : initialTasks;
+  const {
+    statuses,
+    canManage: canManageStatuses,
+    getStatusMeta,
+    createStatus,
+    updateStatus,
+    moveStatus,
+    deleteStatus,
+  } = useTaskStatuses();
+  // Gerenciar colunas do Kanban (só admin/diretor/master)
+  const [statusFormOpen, setStatusFormOpen] = useState(false);
+  const [editingStatus, setEditingStatus] = useState<TaskStatusDef | null>(null);
+  const [deletingStatus, setDeletingStatus] = useState<TaskStatusDef | null>(null);
   
   const [view, setView] = useState<ViewMode>("kanban");
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -109,8 +124,14 @@ export default function Tasks() {
       switch (sortBy) {
         case "clientName":
           return collator.compare(a.clientName || "", b.clientName || "");
-        case "status":
-          return collator.compare(a.status || "", b.status || "");
+        case "status": {
+          // Mesma ordem das colunas do Kanban; desconhecidos/arquivados no fim.
+          const pos = (key: string) => {
+            const index = statuses.findIndex((s) => s.key === key);
+            return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+          };
+          return pos(a.status) - pos(b.status);
+        }
         case "type":
           return collator.compare(a.type || "", b.type || "");
         case "responsible":
@@ -128,7 +149,7 @@ export default function Tasks() {
       }
     });
     return sorted;
-  }, [tasks, search, clientFilter, responsibleFilter, priorityFilter, typeFilter, managerFilter, showArchived, sortBy]);
+  }, [tasks, search, clientFilter, responsibleFilter, priorityFilter, typeFilter, managerFilter, showArchived, sortBy, statuses]);
 
   const archivedCount = useMemo(() => tasks.filter(t => t.status === "arquivado").length, [tasks]);
 
@@ -174,12 +195,60 @@ export default function Tasks() {
       setSelectedTaskIds([]);
       toast({
         title: "Tarefas atualizadas",
-        description: `${ids.length} ${ids.length === 1 ? "tarefa movida" : "tarefas movidas"} para ${statusConfig[newStatus].label}.`,
+        description: `${ids.length} ${ids.length === 1 ? "tarefa movida" : "tarefas movidas"} para ${getStatusMeta(newStatus).label}.`,
       });
     } finally {
       setBulkRunning(false);
     }
   };
+
+  const statusErrorToast = (error: unknown) => {
+    toast({
+      title: "Não foi possível salvar a coluna",
+      description: error instanceof Error ? error.message : (error as { message?: string })?.message || "Tente novamente.",
+      variant: "destructive",
+    });
+  };
+
+  const handleStatusFormSubmit = async (label: string, color: string) => {
+    try {
+      if (editingStatus) {
+        await updateStatus(editingStatus.key, { label, color });
+        toast({ title: "Coluna atualizada", description: `"${label}" salva.` });
+      } else {
+        await createStatus(label, color);
+        toast({ title: "Coluna criada", description: `"${label}" já aparece no Kanban.` });
+      }
+    } catch (error) {
+      statusErrorToast(error);
+      throw error;
+    }
+  };
+
+  const handleMoveStatus = async (status: TaskStatusDef, direction: -1 | 1) => {
+    try {
+      await moveStatus(status.key, direction);
+    } catch (error) {
+      statusErrorToast(error);
+    }
+  };
+
+  const handleDeleteStatus = async (moveTasksTo?: string) => {
+    if (!deletingStatus) return;
+    const label = deletingStatus.label;
+    try {
+      await deleteStatus(deletingStatus.key, moveTasksTo);
+      if (moveTasksTo) await refetch();
+      toast({ title: "Coluna excluída", description: `"${label}" foi removida.` });
+    } catch (error) {
+      statusErrorToast(error);
+      throw error;
+    }
+  };
+
+  const deletingStatusTaskCount = deletingStatus
+    ? tasks.filter((t) => t.status === deletingStatus.key).length
+    : 0;
 
   const handleBulkDelete = async () => {
     const ids = [...selectedTaskIds];
@@ -472,9 +541,9 @@ export default function Tasks() {
                         <SelectValue placeholder="Mover para..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {statusColumns.map((status) => (
-                          <SelectItem key={status} value={status} className="text-xs">
-                            {statusConfig[status].label}
+                        {statuses.map((status) => (
+                          <SelectItem key={status.key} value={status.key} className="text-xs">
+                            {status.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -509,6 +578,12 @@ export default function Tasks() {
                 selectedIds={selectedTaskIds}
                 onToggleTask={toggleTaskSelection}
                 onToggleColumn={toggleColumnSelection}
+                statuses={statuses}
+                canManageStatuses={canManageStatuses}
+                onAddStatus={() => { setEditingStatus(null); setStatusFormOpen(true); }}
+                onEditStatus={(status) => { setEditingStatus(status); setStatusFormOpen(true); }}
+                onMoveStatus={handleMoveStatus}
+                onDeleteStatus={setDeletingStatus}
               />
             </>
           )}
@@ -613,6 +688,21 @@ export default function Tasks() {
         clients={clients}
         profiles={profiles}
         onCreated={refetch}
+      />
+      <TaskStatusFormDialog
+        open={statusFormOpen}
+        onOpenChange={(open) => { setStatusFormOpen(open); if (!open) setEditingStatus(null); }}
+        status={editingStatus}
+        existingLabels={statuses.map((s) => s.label)}
+        onSubmit={handleStatusFormSubmit}
+      />
+
+      <DeleteTaskStatusDialog
+        status={deletingStatus}
+        taskCount={deletingStatusTaskCount}
+        otherStatuses={statuses.filter((s) => s.key !== deletingStatus?.key)}
+        onOpenChange={(open) => { if (!open) setDeletingStatus(null); }}
+        onConfirm={handleDeleteStatus}
       />
       <Confetti active={confettiActive} />
     </div>

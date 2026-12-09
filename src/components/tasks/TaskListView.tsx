@@ -1,4 +1,5 @@
-import { Task, statusConfig, priorityConfig, recurrenceLabels } from "./taskData";
+import { Task, priorityConfig, recurrenceLabels } from "./taskData";
+import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { RefreshCw, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ interface TaskListViewProps {
 }
 
 export function TaskListView({ tasks, onTaskClick, showUnarchive, onUnarchive }: TaskListViewProps) {
+  const { getStatusMeta } = useTaskStatuses();
   return (
     <div className="glass-card rounded-xl overflow-hidden">
       <div className="overflow-x-auto">
@@ -32,7 +34,7 @@ export function TaskListView({ tasks, onTaskClick, showUnarchive, onUnarchive }:
               <tr><td colSpan={7} className="p-8 text-center text-muted-foreground/50">Nenhuma tarefa encontrada</td></tr>
             ) : (
               tasks.map((task) => {
-                const st = statusConfig[task.status] || { label: task.status, color: "text-muted-foreground", bgColor: "bg-muted" };
+                const st = getStatusMeta(task.status);
                 const pr = priorityConfig[task.priority] || { label: task.priority, color: "text-muted-foreground", dot: "bg-muted-foreground" };
                 const isOverdue = isPastDateOnly(task.dueDate) && task.status !== "concluido";
                 const checkProgress = task.checklist.length > 0
@@ -80,7 +82,11 @@ export function TaskListView({ tasks, onTaskClick, showUnarchive, onUnarchive }:
                       <span className={`text-xs font-medium ${pr.color}`}>{pr.label}</span>
                     </td>
                     <td className="p-3.5">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${st.bgColor} ${st.color}`}>
+                      <span
+                        className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium"
+                        // Cor do status vem do banco (hex): fundo com ~10% de opacidade.
+                        style={{ color: st.color, backgroundColor: `${st.color}1a` }}
+                      >
                         {st.label}
                       </span>
                     </td>
